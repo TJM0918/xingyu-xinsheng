@@ -18,7 +18,7 @@
 
 const mongoose = require("mongoose");
 const Treehole = require("../src/models/Treehole");
-const { analyzeText, ANALYZER_VERSION } = require("../src/services/analyzer");
+const { analyzeText, ANALYZER_VERSION, withSpread } = require("../src/services/analyzer");
 const { connectDatabase, disconnectDatabase } = require("../src/config/database");
 const config = require("../src/config");
 
@@ -96,7 +96,7 @@ async function main() {
   const samples = [];
 
   for (const doc of docs) {
-    const analysis = analyzeText(doc.content);
+    const analysis = withSpread(doc.content, analyzeText(doc.content));
     const previous = doc.analysis || null;
 
     if (previous) bump(beforeLabels, previous.dominant || "未知");

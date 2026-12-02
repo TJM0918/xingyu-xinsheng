@@ -190,7 +190,7 @@ const TOPIC_LEXICON = Object.freeze({
   校园: ["食堂", "校车", "通勤", "九龙湖", "四牌楼", "丁家桥", "苏州校区", "操场", "早八", "晚课"],
 });
 
-const ANALYZER_VERSION = 2;
+const ANALYZER_VERSION = 3;
 
 const POSITIVE_LABELS = new Set(["喜悦", "期待", "释然", "感激"]);
 const NEGATIVE_LABELS = new Set(["焦虑", "悲伤", "愤怒", "委屈", "孤独", "疲惫", "麻木", "迷茫", "自卑", "羞耻"]);
@@ -446,4 +446,32 @@ function analyzeText(rawText) {
   return result;
 }
 
-module.exports = { analyzeText, detectRisk, EMOTION_PROFILES, ANALYZER_VERSION };
+
+/**
+ * 同一类情绪的句子打分往往完全一致，星海上会叠成一团。
+ * 用内容哈希做确定性微扰（同一句永远得到同一个偏移），
+ * 让「都是喜悦」的两条心事也能落在略微不同的位置。
+ * 只影响入库坐标，不影响 /api/analyze 的返回值。
+ */
+function spreadOffset(content) {
+  let hash = 2166136261;
+  const text = String(content || "");
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const r1 = ((hash >>> 0) % 997) / 997;
+  const r2 = ((hash >>> 10) % 991) / 991;
+  return { dv: (r1 - 0.5) * 0.09, da: (r2 - 0.5) * 0.07 };
+}
+
+function withSpread(content, analysis) {
+  const { dv, da } = spreadOffset(content);
+  return {
+    ...analysis,
+    valence: Number(Math.max(-1, Math.min(1, analysis.valence + dv)).toFixed(2)),
+    arousal: Number(Math.max(0.12, Math.min(1, analysis.arousal + da)).toFixed(2)),
+  };
+}
+
+module.exports = { analyzeText, detectRisk, EMOTION_PROFILES, ANALYZER_VERSION, withSpread };

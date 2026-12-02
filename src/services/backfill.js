@@ -1,7 +1,7 @@
 "use strict";
 
 const Treehole = require("../models/Treehole");
-const { analyzeText, ANALYZER_VERSION } = require("./analyzer");
+const { analyzeText, ANALYZER_VERSION, withSpread } = require("./analyzer");
 const config = require("../config");
 
 /**
@@ -64,7 +64,7 @@ async function runEmotionBackfill({ logger = console } = {}) {
       const operations = [];
       for (const doc of docs) {
         try {
-          const analysis = analyzeText(doc.content);
+          const analysis = withSpread(doc.content, analyzeText(doc.content));
           labels.set(analysis.dominant, (labels.get(analysis.dominant) || 0) + 1);
           operations.push({
             updateOne: {
