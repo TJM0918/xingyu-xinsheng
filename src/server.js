@@ -3,6 +3,7 @@
 const config = require("./config");
 const { connectDatabase, disconnectDatabase } = require("./config/database");
 const { createApp } = require("./app");
+const { runEmotionBackfill } = require("./services/backfill");
 
 let server = null;
 let shuttingDown = false;
@@ -36,6 +37,15 @@ async function start() {
   server.on("error", (error) => {
     console.error("[server] listen error:", error);
   });
+
+  // 历史数据回填：不阻塞启动，失败只记日志（健康检查必须先能过）。
+  if (config.env !== "test") {
+    runEmotionBackfill()
+      .then((summary) => {
+        if (summary?.skipped) console.info(`[backfill] 跳过：${summary.skipped}`);
+      })
+      .catch((error) => console.error("[backfill] 未处理异常：", error.message));
+  }
 
   return server;
 }
