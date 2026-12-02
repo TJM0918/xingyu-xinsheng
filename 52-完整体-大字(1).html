@@ -5749,7 +5749,6 @@
       text-transform: uppercase;
     }
     .xy-kicker em { margin-left: auto; color: var(--faint); font-style: normal; letter-spacing: .14em; }
-    .xy-kicker.xy-kicker-solo em { margin-left: 0; color: #93a4c4; font-size: 9.5px; letter-spacing: .20em; }
     .xy-note { margin: 0; color: var(--faint); font-size: 11px; line-height: 1.8; }
     .xy-empty {
       margin: 0; padding: 26px 18px; text-align: center;
@@ -5760,20 +5759,6 @@
     /* 天空视图 */
     #xy-view-sky { display: none; position: fixed; inset: 0; z-index: 1100; pointer-events: none; }
     #xy-view-sky.on { display: block; }
-    .xy-sky-card {
-      position: absolute; top: 88px; right: clamp(14px, 2.5vw, 34px); width: min(360px, 34vw);
-      max-height: 54vh; display: flex; flex-direction: column; gap: 10px;
-      padding: 16px; border: 1px solid rgba(150, 180, 235, 0.18); border-radius: 16px;
-      background: linear-gradient(180deg, rgba(7, 12, 27, 0.84), rgba(4, 8, 18, 0.66));
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(220, 235, 255, 0.05);
-      backdrop-filter: blur(18px); pointer-events: auto; overflow: hidden;
-    }
-    .xy-mini-feed { overflow: auto; display: grid; gap: 8px; padding-right: 2px; }
-    .xy-mini-feed .xy-tree-card { padding: 11px 12px; border-radius: 10px; background: rgba(255,255,255,0.028); }
-    .xy-mini-feed .xy-tree-card p { font-size: 11.5px; line-height: 1.7; margin: 7px 0; }
-    .xy-mini-feed .xy-tree-meta { font-size: 8.5px; }
-    .xy-mini-feed .xy-tree-foot { font-size: 9px; }
-    .xy-mini-feed .xy-resonate { font-size: 9px; padding: 3px 7px; }
     .xy-sky-cta {
       position: absolute; left: 50%; bottom: clamp(30px, 5vh, 54px); transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: auto;
@@ -5803,8 +5788,8 @@
       font-size: clamp(25px, 3.4vw, 38px); letter-spacing: .04em;
     }
     .xy-page-body { flex: 1; overflow: auto; padding: 18px clamp(14px, 2.8vw, 30px) 32px; }
-    .xy-page-body::-webkit-scrollbar, .xy-mini-feed::-webkit-scrollbar { width: 5px; }
-    .xy-page-body::-webkit-scrollbar-thumb, .xy-mini-feed::-webkit-scrollbar-thumb {
+    .xy-page-body::-webkit-scrollbar { width: 5px; }
+    .xy-page-body::-webkit-scrollbar-thumb {
       background: rgba(140, 180, 235, 0.22); border-radius: 10px;
     }
 
@@ -6017,7 +6002,6 @@
 
     @media (max-width: 900px) {
       .xy-brand small { display: none; }
-      .xy-sky-card { width: min(330px, 40vw); }
       .xy-stats-grid { grid-template-columns: 1fr; }
       .xy-week { grid-column: auto; }
     }
@@ -6041,7 +6025,6 @@
       .xy-form-row { grid-template-columns: 1fr; gap: 12px; }
       .xy-stats-top { grid-template-columns: 1fr 1fr; }
       .xy-stats-top .xy-stat:last-child { grid-column: span 2; }
-      .xy-sky-card { display: none; }
       .xy-sky-cta { bottom: 22px; }
       .xy-sky-cta .xy-primary { padding: 11px 22px; }
       .hud { display: none !important; }
@@ -6071,13 +6054,6 @@
       </header>
 
       <section id="xy-view-sky" class="xy-view on" aria-label="天空">
-        <aside class="xy-sky-card">
-          <div class="xy-kicker xy-kicker-solo"><em id="xy-live-total">0 颗星</em></div>
-          <div id="xy-sky-feed" class="xy-mini-feed">
-            <p class="xy-empty">正在读取今晚的天空…</p>
-          </div>
-          <button type="button" id="xy-sky-more" class="xy-link">查看全部公开树洞 →</button>
-        </aside>
         <div class="xy-sky-cta">
           <button type="button" id="xy-write" class="xy-primary">写一条心事</button>
           <span>不署名 · 不追问 · 只求同频</span>
@@ -6277,9 +6253,6 @@
       unread: $("#xy-unread", doc),
       idBtn: $("#xy-id-btn", doc),
       skyView: $("#xy-view-sky", doc),
-      liveTotal: $("#xy-live-total", doc),
-      skyFeed: $("#xy-sky-feed", doc),
-      skyMore: $("#xy-sky-more", doc),
       write: $("#xy-write", doc),
       treeView: $("#xy-view-treehole", doc),
       treeTabs: $("#xy-tree-tabs", doc),
@@ -6718,7 +6691,7 @@
     }
 
     /* ---------------- 树洞 ---------------- */
-    function treeCard(item, { mine = false, mini = false } = {}) {
+    function treeCard(item, { mine = false } = {}) {
       const mineFlag = mine || item.isMine;
       const comfort = mine && item.comfort
         ? `<div class="xy-comfort-inline">
@@ -6727,7 +6700,7 @@
              <small>${escapeHtml(item.comfort.note || "这是一段自动生成的陪伴文字，不是心理咨询。")}</small>
            </div>`
         : "";
-      return `<article class="xy-tree-card${mini ? " mini" : ""}" data-tree-id="${escapeHtml(item.id)}">
+      return `<article class="xy-tree-card" data-tree-id="${escapeHtml(item.id)}">
         <div class="xy-tree-meta">
           ${mine ? `<span>${escapeHtml(visibilityLabel(item))}</span>` : ""}
           <span class="xy-time">${escapeHtml(fmtTime(item.publishAt || item.createdAt))}</span>
@@ -6748,11 +6721,6 @@
         ? items.map((item) => treeCard(item)).join("")
         : `<div class="xy-empty">${escapeHtml(emptyText || "还没有人把心事放到天上。你可以是第一个。")}</div>`;
       els.feedMore.classList.toggle("hidden", !state.feed.hasMore);
-
-      const mini = items.slice(0, 4);
-      els.skyFeed.innerHTML = mini.length
-        ? mini.map((item) => treeCard(item, { mini: true })).join("")
-        : '<p class="xy-empty">今晚还没有公开的心事。你可以是第一个。</p>';
     }
 
     async function loadFeed(reset = false) {
@@ -6828,10 +6796,9 @@
       try {
         const payload = await api("/api/stats/realtime?limit=40");
         state.realtime = payload.data;
-        els.liveTotal.textContent = `${Number(payload.data.total) || 0} 颗星`;
         spawnSky(payload.data.stars || []);
       } catch (error) {
-        els.liveTotal.textContent = "未连接";
+        console.warn("[xy] realtime sky unavailable:", error.message);
       }
     }
 
@@ -7241,7 +7208,6 @@
         renderDistribution(daily.data.distribution);
         renderWeek(weekly.data.days);
         renderSelfCheck(selfCheck.data);
-        els.liveTotal.textContent = `${Number(realtime.data.total) || 0} 颗星`;
         spawnSky(realtime.data.stars || []);
       } catch (error) {
         toast(error.message);
@@ -7356,10 +7322,6 @@
     });
 
     els.idBtn.addEventListener("click", showIdentity);
-    els.skyMore.addEventListener("click", () => {
-      switchView("treehole");
-      switchTreeTab("feed");
-    });
     els.write.addEventListener("click", () => {
       switchView("treehole");
       switchTreeTab("write");
@@ -7419,14 +7381,6 @@
       if (remove) {
         event.preventDefault();
         deleteTree(remove.dataset.deleteTree);
-      }
-    });
-
-    els.skyFeed.addEventListener("click", (event) => {
-      const resonate = event.target.closest("[data-resonate]");
-      if (resonate) {
-        event.preventDefault();
-        toggleResonate(resonate.dataset.resonate);
       }
     });
 
