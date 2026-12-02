@@ -235,7 +235,8 @@
     backdrop-filter: blur(12px);
     transition: transform 0.25s, border-color 0.25s, background 0.25s, box-shadow 0.25s;
   }
-  .hero-enter span {
+  .hero-enter-label { white-space: nowrap; }
+  .hero-enter-arrow {
     font-family: var(--mono); font-size: 14px; color: #c7e5ff;
     transition: transform 0.25s;
   }
@@ -245,7 +246,7 @@
     background: linear-gradient(135deg, rgba(170, 215, 255, 0.48), rgba(190, 155, 255, 0.40));
     box-shadow: 0 0 50px rgba(130, 185, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
-  .hero-enter:hover span { transform: translateX(4px); }
+  .hero-enter:hover .hero-enter-arrow { transform: translateX(4px); }
   .hero-note {
     margin: clamp(18px, 2.6vh, 26px) 0 0; color: #697997;
     font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.18em;
@@ -508,7 +509,7 @@
         <textarea id="heroInput" rows="2" maxlength="500" placeholder="你想分享什么？" aria-label="你想分享什么"></textarea>
         <div class="hero-form-bar">
           <span class="hero-count" id="heroCount">0/500</span>
-          <button type="submit" class="hero-enter" id="heroEnter">进入星海 <span>→</span></button>
+          <button type="submit" class="hero-enter" id="heroEnter"><span class="hero-enter-label" id="heroEnterLabel">进入星海</span><span class="hero-enter-arrow">→</span></button>
         </div>
       </form>
 
@@ -5545,11 +5546,13 @@
 
   // 首屏写下的那句话：进到里面后交给「写一条」，由用户自己决定公开还是私密
   let draft = "";
+  let autoSend = false;
 
   function enter() {
     if (state !== "home") return;
     state = "entering";
     window.__xyDraft = draft;
+    window.__xyAutoSend = autoSend;
     fade.style.opacity = "1";
     setTimeout(() => {
       frameEl.srcdoc = APP_DOC;
@@ -5567,6 +5570,7 @@
       stage.classList.remove("on");
       frameEl.srcdoc = "";
       window.__xyDraft = "";
+      window.__xyAutoSend = false;
       state = "home";
       setTimeout(() => { fade.style.opacity = "0"; }, 60);
     }, 340);
@@ -5574,21 +5578,31 @@
 
   backtop.addEventListener("click", leave);
 
-  /* 首屏输入 → 进入 */
+  /* 首屏输入 → 有字就变成「发送」，直接发出去；没字就只是进星海 */
   const heroForm = document.getElementById("heroForm");
   const heroInput = document.getElementById("heroInput");
   const heroCount = document.getElementById("heroCount");
+  const heroLabel = document.getElementById("heroEnterLabel");
+
+  function syncHeroButton() {
+    if (!heroInput || !heroLabel) return;
+    heroLabel.textContent = heroInput.value.trim() ? "发送" : "进入星海";
+  }
 
   if (heroInput && heroCount) {
     heroInput.addEventListener("input", () => {
       heroCount.textContent = heroInput.value.length + "/500";
+      syncHeroButton();
     });
   }
+
+  syncHeroButton();
 
   if (heroForm) {
     heroForm.addEventListener("submit", (event) => {
       event.preventDefault();
       draft = heroInput ? heroInput.value.trim() : "";
+      autoSend = Boolean(draft);
       enter();
     });
   }
@@ -7368,9 +7382,11 @@
     renderWeek([]);
     renderSelfCheck(null);
 
-    // 首页写下的那句话：直接填进天空的输入框，公开还是私密由用户自己定
+    // 首页写下的那句话：填进天空的输入框；如果是在首页按的「发送」，就接着发出去
     const draft = String(window.__xyDraft || "").trim();
+    const autoSend = Boolean(window.__xyAutoSend) && Boolean(draft);
     window.__xyDraft = "";
+    window.__xyAutoSend = false;
     if (draft) {
       els.skyInput.value = draft.slice(0, 500);
       updateSkyCount();
@@ -7389,6 +7405,10 @@
         toast("后台还没连上，请先启动服务。");
       }
       await Promise.allSettled([loadFeed(true), loadRealtime(), loadUnread()]);
+      // 等身份 Cookie 落定再发，避免和 /api/session 抢着生成匿名 ID
+      if (autoSend) {
+        els.skyForm.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+      }
     })();
   }
 })();
