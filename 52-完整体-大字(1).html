@@ -2975,6 +2975,15 @@
   const clusters = [];
   const MAX_CLUSTERS = 32;
 
+  // 功能层通过这两个入口种星 / 读星。必须在任何星创建之前就存在：
+  // 首屏可能一颗种子星都没有（真实数据到达前是空天空）。
+  window.__allClusters = clusters;
+  window.__spawnCluster = function (txt, v, a, spawnOpts) {
+    const c = addCluster(txt, v, a, spawnOpts || {});
+    c.flash = 1;
+    return c;
+  };
+
   // 冷 → 暖，沿一条弧排开（给坐标轴标签用）
   function arcPos(valence) {
     const v = Math.max(-1, Math.min(1, valence));
@@ -3085,31 +3094,10 @@
     };
 
     clusters.push(cluster);
-    // 最多 9 段，永远不会溢出，也不会删掉别人的星
-
-    // 给"环境事件"用：从外面种一颗新的心事上去
-    window.__allClusters = clusters;
-
-    window.__spawnCluster = function (txt, v, a, spawnOpts) {
-      const c = addCluster(txt, v, a, spawnOpts || {});
-      c.flash = 1;
-      return c;
-    };
 
     return cluster;
   }
 
-  // 开场就让弧线上有 8 颗旧星，不然舷窗外是空的
-  const SEED_SKY = [
-    { text: "答辩过了，导师还夸我思路清晰", valence: 0.85, arousal: 0.62 },
-    { text: "保研上岸了，但室友不太高兴", valence: 0.20, arousal: 0.42 },
-    { text: "今天下雨了，没带伞", valence: -0.10, arousal: 0.20 },
-    { text: "小组作业全是我干活", valence: -0.65, arousal: 0.78 },
-    { text: "连续三周失眠，快撑不住了", valence: -0.70, arousal: 0.52 },
-    { text: "期末四门连着考", valence: -0.62, arousal: 0.56 },
-    { text: "抢不到图书馆座位", valence: -0.55, arousal: 0.60 },
-    { text: "不知道以后要干嘛", valence: -0.40, arousal: 0.30 },
-  ];
 
   /* ============================================================
      3) 散落的小东西（纯玩法）
@@ -4942,10 +4930,6 @@
   resize();
   requestAnimationFrame(frame);
 
-  // 开场的那 8 颗旧星
-  for (const s of SEED_SKY) {
-    addCluster(s.text, s.valence, s.arousal, { seed: true });
-  }
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => { resize(); });
