@@ -61,27 +61,23 @@
     margin-right: 9px; vertical-align: middle;
   }
 
-  /* 字体切换（自己比着看，选定后可以删掉） */
-  .face {
-    position: fixed; top: 18px; right: clamp(20px, 4vw, 56px); z-index: 21;
-    font-family: var(--serif); font-size: 13px; letter-spacing: 0.06em;
-    color: rgba(150, 175, 215, 0.55);
-    background: none; border: 0; cursor: pointer; padding: 4px 6px;
-    transition: color 0.25s;
+  /* 顶栏右侧：关于 */
+  .top-about {
+    pointer-events: auto;
+    border: 1px solid rgba(150, 180, 235, 0.20);
+    border-radius: 999px;
+    background: rgba(8, 14, 28, 0.5);
+    color: var(--dim);
+    padding: 7px 15px;
+    font-family: var(--sans); font-size: 11px; letter-spacing: 0.16em;
+    text-transform: none;
+    cursor: pointer; backdrop-filter: blur(10px);
+    transition: color 0.25s, border-color 0.25s, background 0.25s;
   }
-  .face:hover { color: rgba(200, 220, 255, 0.9); }
-
-  /* ---------- 进度 ---------- */
-  .rail {
-    position: fixed; right: clamp(14px, 2.4vw, 34px); top: 50%;
-    transform: translateY(-50%); width: 1px; height: 30vh; z-index: 20;
-    background: var(--line);
-  }
-  .rail i {
-    position: absolute; left: -1px; top: 0; width: 3px; height: 0%;
-    border-radius: 3px;
-    background: linear-gradient(180deg, #6fe3ff, #b58cff 60%, #ff9ecb);
-    box-shadow: 0 0 12px rgba(150, 200, 255, 0.6);
+  .top-about:hover {
+    color: var(--ink);
+    border-color: rgba(170, 215, 255, 0.44);
+    background: rgba(16, 26, 48, 0.72);
   }
 
   /* ---------- 叙事 ---------- */
@@ -174,27 +170,60 @@
     color: var(--faint); text-transform: uppercase;
   }
 
-  .hint {
-    position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%);
-    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.32em;
-    color: var(--faint); display: flex; flex-direction: column; align-items: center; gap: 10px;
+  /* ---------- 首屏：一句话介绍 + 直接输入 ---------- */
+  .hero {
+    min-height: 100vh;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: clamp(96px, 13vh, 150px) clamp(20px, 6vw, 64px) clamp(56px, 9vh, 96px);
   }
-  .hint i {
-    display: block; width: 1px; height: 34px;
-    background: linear-gradient(180deg, rgba(150, 200, 255, 0.6), transparent);
-    animation: drop 2.8s ease-in-out infinite;
+  .hero-inner { width: min(660px, 100%); }
+  .hero-title {
+    margin: 0;
+    font-size: clamp(29px, 4.2vw, 50px);
+    line-height: 1.34;
   }
-  @keyframes drop {
-    0%, 100% { opacity: 0.18; transform: scaleY(0.5); }
-    50% { opacity: 1; transform: scaleY(1); }
+  .hero-sub {
+    margin: clamp(16px, 2.4vh, 24px) auto 0;
+    max-width: 26em;
+    font-size: clamp(13px, 1.3vw, 15px);
   }
 
-  /* ---------- 首屏直接进入 ---------- */
-  .hero-actions {
-    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-    margin-top: 34px;
-    opacity: 1;
+  .hero-form {
+    margin: clamp(26px, 4vh, 40px) auto 0;
+    width: 100%; text-align: left;
+    border: 1px solid rgba(150, 185, 240, 0.26);
+    border-radius: 20px;
+    background: rgba(9, 14, 28, 0.62);
+    box-shadow: 0 24px 62px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(220, 235, 255, 0.06);
+    backdrop-filter: blur(16px);
+    transition: border-color 0.25s, background 0.25s;
   }
+  .hero-form:focus-within {
+    border-color: rgba(175, 212, 255, 0.54);
+    background: rgba(12, 19, 36, 0.74);
+  }
+  .hero-form textarea {
+    display: block; width: 100%; resize: none;
+    padding: 17px 20px 4px;
+    border: 0; outline: 0; background: transparent;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px; line-height: 1.9; letter-spacing: 0.02em;
+  }
+  .hero-form textarea::placeholder { color: var(--faint); }
+  .hero-form-bar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 9px 12px 12px 20px;
+  }
+  .hero-count {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; color: var(--faint);
+  }
+  .hero-form-bar .hero-enter { margin-left: auto; }
+
+  /* ---------- 进入按钮 ---------- */
   .hero-enter {
     display: inline-flex; align-items: center; gap: 12px;
     padding: 13px 22px 13px 25px;
@@ -217,40 +246,71 @@
     box-shadow: 0 0 50px rgba(130, 185, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
   .hero-enter:hover span { transform: translateX(4px); }
-  .hero-learn {
-    border: 0; background: none; padding: 8px 2px;
-    color: #8d9bb8; font-size: 11px; letter-spacing: 0.12em;
-    transition: color 0.25s;
-  }
-  .hero-learn:hover { color: #d6e3f7; }
   .hero-note {
-    margin: 15px 0 0; color: #697997;
+    margin: clamp(18px, 2.6vh, 26px) 0 0; color: #697997;
     font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.18em;
-  }
-  .skip-intro {
-    position: fixed; top: 54px; right: clamp(20px, 4vw, 56px); z-index: 22;
-    padding: 8px 12px;
-    border: 1px solid rgba(150, 180, 235, 0.18);
-    border-radius: 8px;
-    background: rgba(8, 14, 28, 0.55);
-    color: var(--dim); font-family: var(--mono); font-size: 9px;
-    letter-spacing: 0.14em; cursor: pointer;
-    backdrop-filter: blur(10px);
-    transition: color 0.25s, border-color 0.25s, background 0.25s;
-  }
-  .skip-intro:hover {
-    color: var(--ink); border-color: rgba(170, 215, 255, 0.44);
-    background: rgba(14, 24, 46, 0.74);
   }
 
   @media (max-width: 720px) {
-    .hero-actions { align-items: flex-start; flex-direction: column; gap: 10px; margin-top: 25px; }
-    .hero-enter { padding: 12px 19px 12px 21px; font-size: 12px; }
-    .skip-intro { display: none; }
+    .hero-title { font-size: clamp(26px, 7vw, 34px); }
+    .hero-form-bar { padding: 8px 10px 10px 16px; gap: 10px; }
+    .hero-enter { padding: 11px 18px 11px 20px; font-size: 12px; }
+    .top-about { padding: 6px 12px; font-size: 10px; }
   }
 
-  /* 末尾留白：让滚动能走到 100%，也是镜头刹停的余地 */
-  .settle { height: 78vh; }
+  /* ---------- 关于（首屏介绍搬进这里） ---------- */
+  .about {
+    position: fixed; inset: 0; z-index: 60;
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+    background: rgba(2, 4, 10, 0.76);
+    backdrop-filter: blur(14px);
+  }
+  .about.on { display: flex; }
+  .about-card {
+    position: relative;
+    width: min(540px, 100%);
+    max-height: min(82vh, 700px);
+    overflow: auto;
+    padding: 30px clamp(22px, 4vw, 34px) 26px;
+    border: 1px solid rgba(150, 185, 240, 0.22);
+    border-radius: 20px;
+    background: linear-gradient(160deg, rgba(10, 16, 32, 0.97), rgba(4, 7, 16, 0.96));
+    box-shadow: 0 40px 110px rgba(0, 0, 0, 0.62);
+  }
+  .about-x {
+    position: absolute; top: 14px; right: 15px;
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid rgba(150, 180, 235, 0.18);
+    background: transparent; color: var(--dim);
+    font-size: 17px; line-height: 1; cursor: pointer;
+  }
+  .about-x:hover { color: #fff; border-color: rgba(180, 220, 255, 0.45); }
+  .about-card h2 {
+    margin: 0 0 8px; font-size: clamp(22px, 3vw, 28px);
+  }
+  .about-lead {
+    margin: 0 0 22px; color: var(--dim);
+    font-size: 13px; line-height: 2;
+  }
+  .about-list {
+    margin: 0; padding: 0; list-style: none;
+    display: grid; gap: 15px;
+  }
+  .about-list li {
+    display: grid; gap: 5px;
+    padding-left: 13px;
+    border-left: 1px solid rgba(150, 185, 240, 0.20);
+  }
+  .about-list b {
+    font-weight: 400; color: #cfe1ff;
+    font-size: 12.5px; letter-spacing: 0.05em;
+  }
+  .about-list span { color: var(--faint); font-size: 12px; line-height: 1.9; }
+  .about-foot {
+    margin: 24px 0 0; color: #4e5a76;
+    font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.16em;
+  }
 
   /* ================= 舷窗界面（滚到底后浮现，同一页，不跳转） ================= */
   #app {
@@ -376,15 +436,11 @@
 
   @media (max-width: 720px) {
     section { padding: 90px 22px; }
-    .right { text-align: left; margin-left: 0; }
-    .right .rule { margin-left: 0; background: linear-gradient(90deg, rgba(255,180,220,0.75), transparent); }
-    .rail, .hint { display: none; }
     .hud { bottom: clamp(120px, 18vh, 180px); width: 68vw; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .line { transition: none; clip-path: none; letter-spacing: 0.06em; }
-    .hint i { animation: none; }
   }
 
   .fadeaway {
@@ -436,82 +492,46 @@
 
 <div class="top">
   <span><span class="dot"></span><b>情绪气象站</b></span>
-  <span>MOOD OBSERVATORY</span>
+  <button type="button" class="top-about" id="aboutBtn">关于</button>
 </div>
 
-<button class="face" id="face" title="切换标题字体">宋 / 黑</button>
-<button class="skip-intro" id="skipIntro" type="button">跳过介绍，直接进入 →</button>
-
-<div class="rail"><i id="railFill"></i></div>
-
 <main>
-  <section class="s">
-    <div class="inner">
-      <div class="kicker">CHAPTER 01 / 星海</div>
-      <h1>
+  <section class="s hero">
+    <div class="hero-inner">
+      <h1 class="hero-title">
         <span class="line">有人的夜晚</span>
         <span class="line">不该只有一个人</span>
       </h1>
-      <p class="lead">
-        把说不出口的话放上来，它会变成一颗星。不署名，不追问。
-      </p>
-      <div class="rule"></div>
-      <div class="hero-actions">
-        <button class="hero-enter" id="heroEnter" type="button">直接进入星海 <span>→</span></button>
-        <button class="hero-learn" id="heroLearn" type="button">先看看介绍 ↓</button>
-      </div>
+      <p class="lead hero-sub">把说不出口的话放上来，它会变成一颗星。不署名，不追问。</p>
+
+      <form class="hero-form" id="heroForm" autocomplete="off">
+        <textarea id="heroInput" rows="2" maxlength="500" placeholder="你想分享什么？" aria-label="你想分享什么"></textarea>
+        <div class="hero-form-bar">
+          <span class="hero-count" id="heroCount">0/500</span>
+          <button type="submit" class="hero-enter" id="heroEnter">进入星海 <span>→</span></button>
+        </div>
+      </form>
+
       <p class="hero-note">匿名 · 无评论 · 同校共鸣</p>
     </div>
-    <div class="hint"><span>SCROLL</span><i></i></div>
   </section>
-
-  <section class="s">
-    <div class="inner right">
-      <div class="kicker">CHAPTER 02 / 穿过</div>
-      <h2>
-        <span class="line">每天有上千句心事</span>
-        <span class="line">从这里升起</span>
-      </h2>
-      <p class="lead">
-        越亮的星越激动，越冷的星越难过。
-      </p>
-      <div class="figures">
-        <div class="fig"><b>1,372</b><span>今晚的心事</span></div>
-        <div class="fig"><b>62%</b><span>带着疲惫</span></div>
-        <div class="fig"><b>8</b><span>件遗落的小东西</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="s">
-    <div class="inner center">
-      <div class="kicker">CHAPTER 03 / 回望</div>
-      <h2>
-        <span class="line">我们都站在</span>
-        <span class="line">同一颗球上</span>
-      </h2>
-      <p class="lead" style="margin-left:auto;margin-right:auto;">
-        从这么远的地方看，没有谁是孤岛。
-      </p>
-      <div class="rule"></div>
-    </div>
-  </section>
-
-  <section class="s">
-    <div class="inner center">
-      <div class="kicker">CHAPTER 04 / 落下</div>
-      <h2>
-        <span class="line">说一句吧</span>
-      </h2>
-      <p class="lead" style="margin-left:auto;margin-right:auto;">
-        再往下一点，就是今晚的天空。
-      </p>
-      <div class="rule"></div>
-    </div>
-  </section>
-
-  <div class="settle"></div>
 </main>
+
+<div class="about" id="about" aria-hidden="true">
+  <div class="about-card" role="dialog" aria-modal="true" aria-label="关于">
+    <button type="button" class="about-x" id="aboutClose" aria-label="关闭">×</button>
+    <h2>关于</h2>
+    <p class="about-lead">把说不出口的话放上来，它会变成一颗星。不署名，不追问。</p>
+    <ul class="about-list">
+      <li><b>今晚的天空</b><span>每天有上千句心事从这里升起。越亮的星越激动，越冷的星越难过。</span></li>
+      <li><b>树洞</b><span>公开的会进天空；私密的只有你自己看得见。</span></li>
+      <li><b>信箱</b><span>用匿名 ID 互通来信。</span></li>
+      <li><b>统计</b><span>只呈现聚合数据和你的私密记录，不是心理诊断。</span></li>
+      <li><b>同一颗球</b><span>从这么远的地方看，没有谁是孤岛。</span></li>
+    </ul>
+    <p class="about-foot">同校共鸣 · 不设评论 · 不需要留下联系方式</p>
+  </div>
+</div>
 
 <div class="fadeaway" id="fadeaway"></div>
 
@@ -577,7 +597,6 @@
      ============================================================ */
   const cv = document.getElementById("scene");
   const ctx = cv.getContext("2d");
-  const railFill = document.getElementById("railFill");
   const appEl = document.getElementById("app");
   const sections = Array.from(document.querySelectorAll(".s"));
 
@@ -1077,9 +1096,6 @@
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
 
-    // ---- 进度条 ----
-    if (railFill) railFill.style.height = (p * 100).toFixed(1) + "%";
-
     // ---- 舷窗界面：随进度浮现 ----
     const appA = smoothstep(0.93, 1.0, p);
     document.documentElement.style.setProperty("--appA", appA.toFixed(3));
@@ -1318,19 +1334,6 @@
       confidence: 0.35,
     };
   }
-
-  const faceBtn = document.getElementById("face");
-  faceBtn.addEventListener("click", () => {
-    const on = document.documentElement.classList.toggle("sans");
-    faceBtn.textContent = on ? "黑 / 宋" : "宋 / 黑";
-    document.querySelectorAll(".line").forEach((el) => {
-      // 重新触发一次揭幕，好看出两种字体的差别
-      const sec = el.closest(".s");
-      if (!sec) return;
-      sec.classList.remove("in");
-      requestAnimationFrame(() => requestAnimationFrame(() => sec.classList.add("in")));
-    });
-  });
 
   $("back").addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5538,16 +5541,15 @@
   const backtop = document.getElementById("backtop");
 
   const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
-  let state = "scroll";
+  let state = "home";
 
-  function progress() {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    return max > 0 ? clamp01(window.scrollY / max) : 0;
-  }
+  // 首屏写下的那句话：进到里面后交给「写一条」，由用户自己决定公开还是私密
+  let draft = "";
 
   function enter() {
-    if (state !== "scroll") return;
+    if (state !== "home") return;
     state = "entering";
+    window.__xyDraft = draft;
     fade.style.opacity = "1";
     setTimeout(() => {
       frameEl.srcdoc = APP_DOC;
@@ -5558,46 +5560,69 @@
   }
 
   function leave() {
-    if (state === "scroll") return;
+    if (state === "home") return;
     fade.style.opacity = "1";
     backtop.classList.remove("on");
     setTimeout(() => {
       stage.classList.remove("on");
       frameEl.srcdoc = "";
-      state = "scroll";
-      window.scrollTo({ top: 0, behavior: "auto" });
+      window.__xyDraft = "";
+      state = "home";
       setTimeout(() => { fade.style.opacity = "0"; }, 60);
     }, 340);
   }
 
-  function tick() {
-    requestAnimationFrame(tick);
-    if (state !== "scroll") return;
-    const k = clamp01((progress() - 0.90) / 0.055);
-    fade.style.opacity = k.toFixed(3);
-    if (k >= 0.999) enter();
-  }
-
   backtop.addEventListener("click", leave);
 
-  const heroEnter = document.getElementById("heroEnter");
-  const skipIntro = document.getElementById("skipIntro");
-  const heroLearn = document.getElementById("heroLearn");
+  /* 首屏输入 → 进入 */
+  const heroForm = document.getElementById("heroForm");
+  const heroInput = document.getElementById("heroInput");
+  const heroCount = document.getElementById("heroCount");
 
-  if (heroEnter) heroEnter.addEventListener("click", enter);
-  if (skipIntro) skipIntro.addEventListener("click", enter);
-  if (heroLearn) {
-    heroLearn.addEventListener("click", () => {
-      const next = document.querySelectorAll("section.s")[1];
-      if (next) next.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (heroInput && heroCount) {
+    heroInput.addEventListener("input", () => {
+      heroCount.textContent = heroInput.value.length + "/500";
+    });
+  }
+
+  if (heroForm) {
+    heroForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      draft = heroInput ? heroInput.value.trim() : "";
+      enter();
+    });
+  }
+
+  /* 关于：原来的介绍页整块收在这里 */
+  const about = document.getElementById("about");
+  const aboutBtn = document.getElementById("aboutBtn");
+  const aboutClose = document.getElementById("aboutClose");
+
+  function openAbout() {
+    if (!about) return;
+    about.classList.add("on");
+    about.setAttribute("aria-hidden", "false");
+  }
+
+  function closeAbout() {
+    if (!about) return;
+    about.classList.remove("on");
+    about.setAttribute("aria-hidden", "true");
+  }
+
+  if (aboutBtn) aboutBtn.addEventListener("click", openAbout);
+  if (aboutClose) aboutClose.addEventListener("click", closeAbout);
+  if (about) {
+    about.addEventListener("click", (event) => {
+      if (event.target === about) closeAbout();
     });
   }
 
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state !== "scroll") leave();
+    if (e.key !== "Escape") return;
+    if (about && about.classList.contains("on")) { closeAbout(); return; }
+    if (state !== "home") leave();
   });
-
-  tick();
 })();
 </script>
 
@@ -7428,6 +7453,16 @@
     renderDistribution();
     renderWeek([]);
     renderSelfCheck(null);
+
+    // 首屏写下的那句话：带进「写一条」，公开还是私密由用户自己定
+    const draft = String(window.__xyDraft || "").trim();
+    window.__xyDraft = "";
+    if (draft) {
+      els.treeContent.value = draft.slice(0, 500);
+      updateTreeCount();
+      switchView("treehole");
+      switchTreeTab("write");
+    }
 
     (async () => {
       try {
