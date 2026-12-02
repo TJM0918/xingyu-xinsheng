@@ -2996,52 +2996,41 @@
     };
   }
 
-  // 同一个格子里才合并；固定抖动让同格的两三颗星不至于完全重叠
-  function layoutOf(text, valence, arousal, index) {
+  // 一条心事一颗星：以 (valence, arousal) 为锚点，用黄金角螺旋找最近的不重叠位置。
+  // 结果只依赖「内容 + 顺序」，所以窗口变化重算时不会乱跳。
+  const MIN_STAR_GAP = 58;
+
+  function layoutOf(text, valence, arousal, index, taken) {
     const base = posOf(valence, arousal);
     const rng = mulberry32(hashSeed(text) + index * 7919);
-    const jx = (rng() - 0.5) * W * 0.035;
-    const jy = (rng() - 0.5) * H * 0.04;
-    return {
-      x: Math.max(W * 0.10, Math.min(W * 0.90, base.x + jx)),
-      y: Math.max(H * 0.12, Math.min(H * 0.84, base.y + jy)),
-    };
-  }
+    const baseAngle = rng() * TAU;
+    const placed = Array.isArray(taken) ? taken : [];
 
-  // (valence × arousal) 的二维网格：7 × 4 = 28 个落点
-  const VBANDS = 7;
-  const ABANDS = 4;
+    for (let attempt = 0; attempt < 28; attempt += 1) {
+      const radius = attempt === 0 ? 0 : 30 + attempt * 17;
+      const angle = baseAngle + attempt * 2.399963; // 黄金角，均匀铺开
+      const x = Math.max(W * 0.08, Math.min(W * 0.92, base.x + Math.cos(angle) * radius));
+      const y = Math.max(H * 0.11, Math.min(H * 0.79, base.y + Math.sin(angle) * radius * 0.82));
+      const free = placed.every((p) => Math.hypot(p.x - x, p.y - y) > MIN_STAR_GAP);
+      if (free) return { x: x, y: y };
+    }
 
-  function cellOf(v, a) {
-    const vb = Math.max(0, Math.min(VBANDS - 1, Math.floor(((v + 1) / 2) * VBANDS)));
-    const ab = Math.max(0, Math.min(ABANDS - 1, Math.floor(a * ABANDS)));
-    return vb * ABANDS + ab;
+    return { x: base.x, y: base.y };
   }
 
   function addCluster(text, valence, arousal, opts) {
     const o = opts || {};
     const v0 = Math.max(-1, Math.min(1, valence));
     const a0 = Math.max(0, Math.min(1, arousal));
-    const cell = cellOf(v0, a0);
-
-    // 同一个二维格子已经有星了 —— 不加新星，只加"重量"
-    for (const c of clusters) {
-      if (c.cell === cell) {
-        c.weight = (c.weight || 1) + 1;
-        c.valence = (c.valence * (c.weight - 1) + v0) / c.weight;
-        c.arousal = (c.arousal * (c.weight - 1) + a0) / c.weight;
-        c.coreR = Math.min(30, (3.0 + c.arousal * 6.0) * STAR_SCALE
-          * (1 + Math.log(1 + c.weight) * 0.24));
-        c.flash = Math.max(c.flash, 0.5);
-        c.samples.push(text);
-        if (c.samples.length > 6) c.samples.shift();
-        if (o.seed) c.grow = 1;
-        return c;
-      }
+    // 一条心事一颗星。只有完全相同的内容（重复请求 / 重复渲染）才复用已有星。
+    const duplicate = clusters.find((c) => c.text === text);
+    if (duplicate) {
+      duplicate.flash = Math.max(duplicate.flash, 0.6);
+      return duplicate;
     }
 
-    const idx = cell;
-    const pos = layoutOf(text, v0, a0, idx);
+    const idx = clusters.length;
+    const pos = layoutOf(text, v0, a0, idx, clusters);
     const x = pos.x;
     const y = pos.y;
 
@@ -3076,7 +3065,6 @@
       valence: v,
       arousal: a,
       idx: idx,
-      cell: cell,
       weight: 1,
       samples: [text],
       x: x,
@@ -3814,10 +3802,12 @@
 
   // 窗口变了，情绪星和小东西要重新摆
   function rebuildLayout() {
+    const placed = [];
     for (const c of clusters) {
-      const p = layoutOf(c.text, c.valence, c.arousal, c.idx);
+      const p = layoutOf(c.text, c.valence, c.arousal, c.idx, placed);
       c.x = p.x;
       c.y = p.y;
+      placed.push({ x: p.x, y: p.y });
     }
     buildObjects();
   }
@@ -6557,7 +6547,7 @@
       tip.innerHTML =
         "<p>" + escapeHtml(latest.content || "") + "</p>" +
         '<div class="xy-star-tip-meta"><span>' + escapeHtml(meta || "今晚") + "</span>" +
-        "<span>" + posts.length + " 条</span></div>" +
+        (posts.length > 1 ? "<span>" + posts.length + " 条</span>" : "") + "</div>" +
         '<span class="xy-star-tip-hint">' + escapeHtml(hint) + "</span>";
 
       tip.classList.add("on");
@@ -6589,15 +6579,17 @@
 
       showModal(
         '<div class="xy-star-detail">' +
-        '<div class="xy-kicker"><span>这一段夜空</span><em>' + posts.length + " 条心事</em></div>" +
+        '<div class="xy-kicker"><span>' + (posts.length > 1 ? "这一段夜空" : "这一颗星") + "</span><em>" + posts.length + " 条心事</em></div>" +
         "<h3>今晚的心事</h3>" +
-        '<p class="xy-star-lead">同一段情绪里的心事，被画在了一起。</p>' +
+        '<p class="xy-star-lead">' + (posts.length > 1 ? "同一段情绪里的心事，被画在了一起。" : "一条心事，就是一颗星。") + "</p>" +
         '<div class="xy-star-list">' + body + "</div>" +
-        '<div class="xy-star-nav">' +
-        '<button type="button" class="xy-quiet" data-star-nav="-1"' + (index === 0 ? " disabled" : "") + ">‹ 上一段</button>" +
-        "<span>" + (index + 1) + " / " + list.length + "</span>" +
-        '<button type="button" class="xy-quiet" data-star-nav="1"' + (index === list.length - 1 ? " disabled" : "") + ">下一段 ›</button>" +
-        "</div>" +
+        (list.length > 1
+          ? '<div class="xy-star-nav">' +
+            '<button type="button" class="xy-quiet" data-star-nav="-1"' + (index === 0 ? " disabled" : "") + ">‹ 上一颗</button>" +
+            "<span>" + (index + 1) + " / " + list.length + "</span>" +
+            '<button type="button" class="xy-quiet" data-star-nav="1"' + (index === list.length - 1 ? " disabled" : "") + ">下一颗 ›</button>" +
+            "</div>"
+          : "") +
         "</div>"
       );
     }
