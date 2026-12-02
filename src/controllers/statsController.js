@@ -332,7 +332,7 @@ async function getRealtimeStats(req, res) {
     Treehole.find(match)
       .sort({ publishAt: -1, _id: -1 })
       .limit(limit)
-      .select("content emotion intensity sceneTag publishAt createdAt")
+      .select("content emotion intensity sceneTag publishAt createdAt analysis")
       .lean(),
   ]);
 
@@ -358,8 +358,15 @@ async function getRealtimeStats(req, res) {
         intensity: star.intensity,
         sceneTag: star.sceneTag,
         sceneTagLabel: sceneTagLabel(star.sceneTag),
-        valence: EMOTION_VALENCE[star.emotion] ?? 0,
-        arousal: round((star.intensity || 0) / 10, 2),
+        valence:
+          typeof star.analysis?.valence === "number"
+            ? star.analysis.valence
+            : EMOTION_VALENCE[star.emotion] ?? 0,
+        arousal:
+          typeof star.analysis?.arousal === "number"
+            ? star.analysis.arousal
+            : round((star.intensity || 0) / 10, 2),
+        dominantEmotion: star.analysis?.dominant || null,
         publishAt: star.publishAt ? new Date(star.publishAt).toISOString() : null,
         createdAt: star.createdAt ? new Date(star.createdAt).toISOString() : null,
       })),

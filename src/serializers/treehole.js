@@ -43,6 +43,17 @@ function serializeTreehole(doc, { isMine = false, resonated = false, includeComf
     isMine,
   };
 
+  // 星海布点用的细粒度坐标；老数据没有 analysis 时由调用方按 emotion/intensity 兜底。
+  if (raw.analysis && typeof raw.analysis.valence === "number") {
+    result.valence = raw.analysis.valence;
+    result.arousal = raw.analysis.arousal;
+    result.dominantEmotion = raw.analysis.dominant || null;
+    result.emotionScores = (raw.analysis.emotions || []).map((item) => ({
+      label: item.label,
+      score: item.score,
+    }));
+  }
+
   if (includeComfort && isMine && raw.comfort?.text) {
     result.comfort = {
       text: raw.comfort.text,

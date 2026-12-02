@@ -12,6 +12,28 @@ const comfortSchema = new mongoose.Schema(
   { _id: false }
 );
 
+/**
+ * 发布时用服务端分析器算出的细粒度情绪坐标。
+ * 星海按 (valence, arousal) 二维网格布星，所以这两个值必须逐条保存，
+ * 不能再用 positive/negative/neutral 三档近似。
+ */
+const analysisSchema = new mongoose.Schema(
+  {
+    valence: { type: Number, min: -1, max: 1 },
+    arousal: { type: Number, min: 0, max: 1 },
+    dominant: { type: String },
+    polarity: { type: String, enum: ["positive", "negative", "neutral"] },
+    emotions: [
+      {
+        _id: false,
+        label: { type: String },
+        score: { type: Number },
+      },
+    ],
+  },
+  { _id: false }
+);
+
 const treeholeSchema = new mongoose.Schema(
   {
     content: {
@@ -66,6 +88,10 @@ const treeholeSchema = new mongoose.Schema(
     },
     comfort: {
       type: comfortSchema,
+      default: undefined,
+    },
+    analysis: {
+      type: analysisSchema,
       default: undefined,
     },
     resonanceCount: {

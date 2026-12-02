@@ -9,3 +9,11 @@ coverage/
 Thumbs.db
 tools/
 *.bundle
+
+# 本地调试产物（不做版本管理）
+._mongodata/
+._shots/
+._app.log
+._mongod.log
+._testtmp/
+._app.log.err

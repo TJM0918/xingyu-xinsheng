@@ -73,3 +73,40 @@ test("分析器返回前端约定的稳定字段", () => {
   assert.ok(result.valence >= -1 && result.valence <= 1);
   assert.ok(result.arousal >= 0.12 && result.arousal <= 1);
 });
+
+test("细分情绪：羞耻 / 委屈 / 麻木 / 释然 都能单独识别", () => {
+  assert.equal(analyzeText("被室友当众说了句很丢人的话，社死了。").dominant, "羞耻");
+  assert.equal(analyzeText("明明是我做的，功劳全被他拿走了").dominant, "委屈");
+  assert.equal(analyzeText("什么都不想干，刷手机到天亮，没感觉了").dominant, "麻木");
+  assert.equal(analyzeText("想开了，翻篇了，不纠结了").dominant, "释然");
+});
+
+test("校园常见吐槽不再一律判成中性", () => {
+  const cases = [
+    ["小组作业三个人失踪，只有我一个人在赶，真的很累。", "negative"],
+    ["跨校区通勤两个小时，晚上回到宿舍只想躺着，什么都不想说。", "negative"],
+    ["跟爸妈打了半小时电话，没敢说这学期挂了一门。", "negative"],
+    ["终于把这门课熬过去了，松了一口气。", "positive"],
+  ];
+  for (const [text, polarity] of cases) {
+    const result = analyzeText(text);
+    assert.equal(result.polarity, polarity, text);
+    assert.notEqual(result.dominant, "平静", text);
+  }
+});
+
+test("少量证据不会把 valence 顶到边界，也不会被抹成 0", () => {
+  const light = analyzeText("有点累");
+  assert.ok(light.valence < -0.1, "应当判为负面");
+  assert.ok(light.valence > -0.8, "不该顶到接近 -1");
+
+  const heavy = analyzeText("每天都失眠，好累，撑不住了，讨厌自己，什么都不想做");
+  assert.ok(heavy.valence < light.valence, "证据越多应该越负面");
+  assert.equal(heavy.risk.level, 1);
+});
+
+test("唤醒度跟着情绪类型走，而不是只看感叹号", () => {
+  const calm = analyzeText("就这样吧，随便了，我无所谓");
+  const angry = analyzeText("凭什么又是我，真的很过分！");
+  assert.ok(angry.arousal > calm.arousal);
+});

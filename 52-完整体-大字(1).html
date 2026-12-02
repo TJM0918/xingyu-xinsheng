@@ -2973,9 +2973,9 @@
      2) 情绪星团：一句心事 = 一颗星 + 一圈碎星
      ============================================================ */
   const clusters = [];
-  const MAX_CLUSTERS = 26;
+  const MAX_CLUSTERS = 32;
 
-  // 冷 → 暖，沿一条弧排开
+  // 冷 → 暖，沿一条弧排开（给坐标轴标签用）
   function arcPos(valence) {
     const v = Math.max(-1, Math.min(1, valence));
     const u = (v + 1) / 2;
@@ -2985,33 +2985,48 @@
     };
   }
 
-  // 同 valence 的会叠在一起，用固定的"抖动"错开；窗口变化时结果可重算，所以摆位不会乱跳
-  function layoutOf(text, valence, index) {
-    const base = arcPos(valence);
-    const rng = mulberry32(hashSeed(text) + index * 7919);
-    const jx = (rng() - 0.5) * W * 0.06;
-    const jy = (rng() - 0.5) * H * 0.07;
+  // 二维落点：横轴是愉快度，纵轴是唤醒度（越激动越靠上）。
+  // 一句话 = 一个坐标，不再按 valence 三档挤成三个点。
+  function posOf(valence, arousal) {
+    const u = (Math.max(-1, Math.min(1, valence)) + 1) / 2;
+    const a = Math.max(0, Math.min(1, arousal));
     return {
-      x: Math.max(W * 0.10, Math.min(W * 0.90, base.x + jx)),
-      y: Math.max(H * 0.14, Math.min(H * 0.80, base.y + jy)),
+      x: W * (0.13 + u * 0.74),
+      y: H * (0.76 - a * 0.50),
     };
   }
 
-  const BANDS = 9;
+  // 同一个格子里才合并；固定抖动让同格的两三颗星不至于完全重叠
+  function layoutOf(text, valence, arousal, index) {
+    const base = posOf(valence, arousal);
+    const rng = mulberry32(hashSeed(text) + index * 7919);
+    const jx = (rng() - 0.5) * W * 0.035;
+    const jy = (rng() - 0.5) * H * 0.04;
+    return {
+      x: Math.max(W * 0.10, Math.min(W * 0.90, base.x + jx)),
+      y: Math.max(H * 0.12, Math.min(H * 0.84, base.y + jy)),
+    };
+  }
 
-  function bandOf(v) {
-    return Math.max(0, Math.min(BANDS - 1, Math.round(((v + 1) / 2) * (BANDS - 1))));
+  // (valence × arousal) 的二维网格：7 × 4 = 28 个落点
+  const VBANDS = 7;
+  const ABANDS = 4;
+
+  function cellOf(v, a) {
+    const vb = Math.max(0, Math.min(VBANDS - 1, Math.floor(((v + 1) / 2) * VBANDS)));
+    const ab = Math.max(0, Math.min(ABANDS - 1, Math.floor(a * ABANDS)));
+    return vb * ABANDS + ab;
   }
 
   function addCluster(text, valence, arousal, opts) {
     const o = opts || {};
     const v0 = Math.max(-1, Math.min(1, valence));
     const a0 = Math.max(0, Math.min(1, arousal));
-    const band = bandOf(v0);
+    const cell = cellOf(v0, a0);
 
-    // 这一段已经有星了 —— 不加新星，只加"重量"
+    // 同一个二维格子已经有星了 —— 不加新星，只加"重量"
     for (const c of clusters) {
-      if (c.band === band) {
+      if (c.cell === cell) {
         c.weight = (c.weight || 1) + 1;
         c.valence = (c.valence * (c.weight - 1) + v0) / c.weight;
         c.arousal = (c.arousal * (c.weight - 1) + a0) / c.weight;
@@ -3025,8 +3040,8 @@
       }
     }
 
-    const idx = band;
-    const pos = layoutOf(text, v0, idx);
+    const idx = cell;
+    const pos = layoutOf(text, v0, a0, idx);
     const x = pos.x;
     const y = pos.y;
 
@@ -3061,7 +3076,7 @@
       valence: v,
       arousal: a,
       idx: idx,
-      band: band,
+      cell: cell,
       weight: 1,
       samples: [text],
       x: x,
@@ -3800,7 +3815,7 @@
   // 窗口变了，情绪星和小东西要重新摆
   function rebuildLayout() {
     for (const c of clusters) {
-      const p = layoutOf(c.text, c.valence, c.idx);
+      const p = layoutOf(c.text, c.valence, c.arousal, c.idx);
       c.x = p.x;
       c.y = p.y;
     }
@@ -6834,7 +6849,11 @@
       try {
         if (typeof win.__spawnCluster === "function") {
           attachStar(
-            win.__spawnCluster(item.content, valenceOf(item.emotion), (Number(item.intensity) || 5) / 10),
+            win.__spawnCluster(
+              item.content,
+              Number.isFinite(item.valence) ? item.valence : valenceOf(item.emotion),
+              Number.isFinite(item.arousal) ? item.arousal : (Number(item.intensity) || 5) / 10
+            ),
             item
           );
           if (typeof win.__skyRender === "function") win.__skyRender();

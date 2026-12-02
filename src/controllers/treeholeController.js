@@ -5,6 +5,7 @@ const Resonance = require("../models/Resonance");
 const { enforceContent } = require("../services/moderation");
 const { recordModerationEvent } = require("../services/audit");
 const { generateComfort } = require("../services/comfort");
+const { analyzeText } = require("../services/analyzer");
 const { serializeTreehole } = require("../serializers/treehole");
 const { AppError } = require("../utils/errors");
 const { parseDateInput } = require("../utils/date");
@@ -17,6 +18,18 @@ function paginationMeta({ page, limit, total }) {
     total,
     totalPages,
     hasMore: page * limit < total,
+  };
+}
+
+/** 只保留星海布点需要的字段，避免把整份分析结果塞进文档。 */
+function toStoredAnalysis(analysis) {
+  if (!analysis) return undefined;
+  return {
+    valence: analysis.valence,
+    arousal: analysis.arousal,
+    dominant: analysis.dominant,
+    polarity: analysis.polarity,
+    emotions: (analysis.emotions || []).slice(0, 3).map(({ label, score }) => ({ label, score })),
   };
 }
 
@@ -64,6 +77,7 @@ async function createTreehole(req, res) {
     sceneTag: body.sceneTag,
     campusLocation: body.campusLocation,
     publishAt,
+    analysis: toStoredAnalysis(analyzeText(body.content)),
     resonanceCount: 0,
     status: "active",
   });
