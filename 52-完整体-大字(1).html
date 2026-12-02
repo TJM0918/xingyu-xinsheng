@@ -453,8 +453,7 @@
         <span class="line">不该只有一个人</span>
       </h1>
       <p class="lead">
-        这是一扇朝向宇宙的窗口。所有说不出口的话，会从这里升上去，变成一颗星。
-        不署名，不追问，五百字以内。
+        把说不出口的话放上来，它会变成一颗星。不署名，不追问。
       </p>
       <div class="rule"></div>
       <div class="hero-actions">
@@ -474,8 +473,7 @@
         <span class="line">从这里升起</span>
       </h2>
       <p class="lead">
-        它们变成星星，落在同一片夜空里。越亮的是越激动的，越冷的是越难过的 ——
-        你一眼就能看出今晚的天空是什么天气。
+        越亮的星越激动，越冷的星越难过。
       </p>
       <div class="figures">
         <div class="fig"><b>1,372</b><span>今晚的心事</span></div>
@@ -5763,7 +5761,6 @@
       position: absolute; left: 50%; bottom: clamp(30px, 5vh, 54px); transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: auto;
     }
-    .xy-sky-cta span { color: var(--faint); font-family: var(--mono); font-size: 8px; letter-spacing: .2em; }
     .xy-sky-cta .xy-primary { padding: 12px 26px; font-size: 13px; }
 
     /* 页面面板 */
@@ -6056,7 +6053,6 @@
       <section id="xy-view-sky" class="xy-view on" aria-label="天空">
         <div class="xy-sky-cta">
           <button type="button" id="xy-write" class="xy-primary">写一条心事</button>
-          <span>不署名 · 不追问 · 只求同频</span>
         </div>
       </section>
 
@@ -6087,7 +6083,7 @@
 
         <div id="xy-tree-mine" class="xy-page-body hidden">
           <div class="xy-toolbar">
-            <span class="xy-note">私密树洞只在这里出现，不会进入公开池、星空或统计。</span>
+            <span class="xy-note">只有你能看见。</span>
             <button type="button" id="xy-mine-refresh" class="xy-quiet">刷新</button>
           </div>
           <div id="xy-mine-list" class="xy-list"></div>
@@ -6095,8 +6091,8 @@
 
         <div id="xy-tree-write" class="xy-page-body hidden">
           <form id="xy-tree-form" class="xy-form" autocomplete="off">
-            <label>此刻想说的话 <span id="xy-tree-count">0/500</span>
-              <textarea id="xy-tree-content" maxlength="500" rows="6" placeholder="不用组织好语言。写你此刻最想放下的那一句。"></textarea>
+            <label>想说的话 <span id="xy-tree-count">0/500</span>
+              <textarea id="xy-tree-content" maxlength="500" rows="6" placeholder="写你此刻最想放下的那一句。"></textarea>
             </label>
 
             <label>校区 / 地点
@@ -6123,12 +6119,12 @@
               <input id="xy-publish-at" type="datetime-local" />
             </label>
 
-            <p class="xy-note" id="xy-mode-note">私密内容只有你和 AI 看见，不会进入公开池、星空或统计。</p>
+            <p class="xy-note" id="xy-mode-note">只有你能看见，不进公开池。</p>
 
             <div class="xy-form-actions">
               <button type="submit" id="xy-tree-submit" class="xy-primary">收好这句话</button>
             </div>
-            <p class="xy-note">系统会在你发送时安静地读一遍，只用来决定它落在星空的哪一段；不会把分析结果展示给你。</p>
+            <p class="xy-note">发送时会分析情绪，只用来决定星星落点。</p>
           </form>
         </div>
       </section>
@@ -6148,7 +6144,6 @@
 
         <div id="xy-mail-inbox" class="xy-page-body">
           <div class="xy-toolbar">
-            <span class="xy-note">只留下轻轻的来往，不交换联系方式。</span>
             <button type="button" id="xy-inbox-refresh" class="xy-quiet">刷新</button>
           </div>
           <div id="xy-inbox-list" class="xy-list"></div>
@@ -6156,7 +6151,7 @@
 
         <div id="xy-mail-sent" class="xy-page-body hidden">
           <div class="xy-toolbar">
-            <span class="xy-note">你寄出的信。对方回复后，会出现在收件箱。</span>
+            <span class="xy-note">对方回复后会出现在收件箱。</span>
             <button type="button" id="xy-sent-refresh" class="xy-quiet">刷新</button>
           </div>
           <div id="xy-sent-list" class="xy-list"></div>
@@ -6167,11 +6162,11 @@
             <label>收信人的匿名 ID
               <input id="xy-to-id" type="text" placeholder="粘贴对方的 UUID" spellcheck="false" />
             </label>
-            <p class="xy-note">让对方在「我的匿名 ID」里复制给你。不要在信件里留手机号、微信或 QQ。</p>
+            <p class="xy-note">向对方要匿名 ID。信里别留手机号或微信。</p>
             <label>信的内容 <span id="xy-mail-count">0/300</span>
               <textarea id="xy-mail-content" maxlength="300" rows="6" placeholder="写一点轻轻的。"></textarea>
             </label>
-            <label class="xy-check"><input type="checkbox" id="xy-mail-anon" checked /> 匿名寄出（不展示你的匿名 ID）</label>
+            <label class="xy-check"><input type="checkbox" id="xy-mail-anon" checked /> 匿名寄出</label>
             <div class="xy-form-actions">
               <button type="button" id="xy-copy-my-id" class="xy-quiet">复制我的匿名 ID</button>
               <button type="submit" id="xy-mail-submit" class="xy-primary">寄出</button>
@@ -6188,21 +6183,21 @@
           </div>
           <div class="xy-nav-actions">
             <button type="button" id="xy-support-open" class="xy-quiet">需要帮助？</button>
-            <button type="button" id="xy-stats-refresh" class="xy-quiet">刷新数据</button>
+            <button type="button" id="xy-stats-refresh" class="xy-quiet">刷新</button>
           </div>
         </div>
         <div class="xy-page-body">
           <div class="xy-stats-top">
-            <div class="xy-stat"><span>今晚公开的心事</span><b id="xy-stat-total">—</b><em>颗星</em></div>
+            <div class="xy-stat"><span>公开心事</span><b id="xy-stat-total">—</b><em>颗星</em></div>
             <div class="xy-stat"><span>整体强度</span><b id="xy-stat-arousal">—</b><em>%</em></div>
             <div class="xy-stat"><span>主导情绪</span><b id="xy-stat-dominant">—</b><em>今晚</em></div>
           </div>
           <div class="xy-stats-grid">
             <div class="xy-panel"><h3>情绪分布</h3><div id="xy-dist"></div></div>
-            <div class="xy-panel"><h3>私密自检卡片</h3><div id="xy-selfcheck"></div></div>
+            <div class="xy-panel"><h3>私密自检</h3><div id="xy-selfcheck"></div></div>
             <div class="xy-panel xy-week"><h3>本周趋势</h3><div id="xy-week" class="xy-week-chart"></div></div>
           </div>
-          <p class="xy-disclaimer">这不是心理诊断。这里只呈现你自己留下的记录，以及公开池的聚合数据。私密树洞不会进入任何公开统计。</p>
+          <p class="xy-disclaimer">这不是心理诊断。私密树洞不进任何统计。</p>
         </div>
       </section>
     </div>
@@ -6441,10 +6436,10 @@
         return payload;
       } catch (error) {
         if (error.name === "AbortError") {
-          throw new Error("请求超时了，请确认后端正在运行");
+          throw new Error("请求超时，请确认服务在跑");
         }
         if (error.name === "TypeError") {
-          throw new Error("无法连接后端，请先启动本地服务");
+          throw new Error("连不上服务，请先启动本地服务");
         }
         throw error;
       } finally {
@@ -6555,8 +6550,8 @@
       showModal(
         '<div class="xy-star-detail">' +
         '<div class="xy-kicker"><span>这一段夜空</span><em>' + posts.length + " 条心事</em></div>" +
-        "<h3>今晚有人把话放在这里</h3>" +
-        '<p class="xy-star-lead">这些星落在同一段情绪里，所以被画在了一起。它们来自不同的人，只是刚好同频。</p>' +
+        "<h3>今晚的心事</h3>" +
+        '<p class="xy-star-lead">同一段情绪里的心事，被画在了一起。</p>' +
         '<div class="xy-star-list">' + body + "</div>" +
         '<div class="xy-star-nav">' +
         '<button type="button" class="xy-quiet" data-star-nav="-1"' + (index === 0 ? " disabled" : "") + ">‹ 上一段</button>" +
@@ -6697,7 +6692,7 @@
         ? `<div class="xy-comfort-inline">
              <span>守夜人 · ${escapeHtml(item.comfort.provider || "local")}</span>
              <p>${escapeHtml(item.comfort.text)}</p>
-             <small>${escapeHtml(item.comfort.note || "这是一段自动生成的陪伴文字，不是心理咨询。")}</small>
+             <small>${escapeHtml(item.comfort.note || "自动生成，不是心理咨询。")}</small>
            </div>`
         : "";
       return `<article class="xy-tree-card" data-tree-id="${escapeHtml(item.id)}">
@@ -6719,7 +6714,7 @@
       const items = state.feed.items;
       els.feedList.innerHTML = items.length
         ? items.map((item) => treeCard(item)).join("")
-        : `<div class="xy-empty">${escapeHtml(emptyText || "还没有人把心事放到天上。你可以是第一个。")}</div>`;
+        : `<div class="xy-empty">${escapeHtml(emptyText || "还没有公开的心事。你可以是第一个。")}</div>`;
       els.feedMore.classList.toggle("hidden", !state.feed.hasMore);
     }
 
@@ -6742,7 +6737,7 @@
       } catch (error) {
         if (reset) {
           state.feed.items = [];
-          renderFeed("暂时读不到公开池。请确认后端已经启动。");
+          renderFeed("读不到公开池，请确认服务已启动。");
         }
         toast(error.message);
       } finally {
@@ -6756,7 +6751,7 @@
         state.mine = payload.data || [];
         els.mineList.innerHTML = state.mine.length
           ? state.mine.map((item) => treeCard(item, { mine: true })).join("")
-          : '<div class="xy-empty">还没有只属于你的记录。写一条私密树洞，只有你能看见。</div>';
+          : '<div class="xy-empty">还没有私密记录。</div>';
       } catch (error) {
         els.mineList.innerHTML = `<div class="xy-empty">${escapeHtml(error.message)}</div>`;
       }
@@ -6782,10 +6777,10 @@
     }
 
     async function deleteTree(id) {
-      if (!win.confirm("删除后，这条树洞和它的共鸣记录都会消失。确定吗？")) return;
+      if (!win.confirm("删除后，这条树洞和它的共鸣都会消失。确定吗？")) return;
       try {
         await api(`/api/treeholes/${encodeURIComponent(id)}`, { method: "DELETE" });
-        toast("已经收起来了。");
+        toast("已删除。");
         await Promise.allSettled([loadMine(), loadFeed(true), loadRealtime()]);
       } catch (error) {
         showError(error);
@@ -6856,8 +6851,8 @@
       els.timing.classList.toggle("hidden", !state.isPublic);
       updateTimingUI();
       els.modeNote.textContent = state.isPublic
-        ? "即时发布后会直接回到天空；预计时间发布会在到点后才出现在天空。"
-        : "私密内容只有你和 AI 看见，不会进入公开池、星空或统计。";
+        ? "即时发布后回到天空；定时发布到点才出现。"
+        : "只有你能看见，不进公开池。";
     }
 
     function updateTimingUI() {
@@ -6894,7 +6889,7 @@
 
       const content = els.treeContent.value.trim();
       if (!content) {
-        toast("先写一点什么吧，哪怕只有一句。");
+        toast("先写一点什么吧。");
         els.treeContent.focus();
         return;
       }
@@ -6912,12 +6907,12 @@
         }
         const date = new Date(els.publishAt.value);
         if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now() + 60000) {
-          toast("预计公开时间需要晚于当前时间至少 1 分钟。");
+          toast("时间要晚于当前 1 分钟。");
           return;
         }
         const twoYears = Date.now() + 2 * 365 * 24 * 60 * 60 * 1000;
         if (date.getTime() > twoYears) {
-          toast("预计公开时间最多支持两年后。");
+          toast("最多支持两年后。");
           return;
         }
         payload.publishAt = date.toISOString();
@@ -6956,14 +6951,14 @@
           await Promise.allSettled([loadFeed(true), loadRealtime()]);
           switchView("sky");
         } else if (item.visibility === "scheduled") {
-          toast("已经设好时间。到点后，它会自己出现在天空里。");
+          toast("已经设好时间，到点会自动出现。");
           resetTreeForm();
           await Promise.allSettled([loadMine(), loadFeed(true), loadRealtime()]);
           switchView("sky");
         } else {
           resetTreeForm();
           if (item.comfort) showComfort(item.comfort);
-          else toast("这句话被收好了。");
+          else toast("已保存。");
           await loadMine();
           switchTreeTab("mine");
         }
@@ -6980,8 +6975,8 @@
     function renderMailList(container, items, direction) {
       if (!items.length) {
         container.innerHTML = direction === "inbox"
-          ? '<div class="xy-empty">收件箱还是空的。等一封轻轻的来信，或者把你的匿名 ID 发给朋友。</div>'
-          : '<div class="xy-empty">还没有寄出的信。写一封，不用署名。</div>';
+          ? '<div class="xy-empty">还没有来信。把你的匿名 ID 发给朋友。</div>'
+          : '<div class="xy-empty">还没有寄出的信。</div>';
         return;
       }
 
@@ -7041,10 +7036,10 @@
           <p class="xy-letter-content">${escapeHtml(letter.content)}</p>
           ${inbox ? `<form id="xy-reply-form" class="xy-form">
             <label>回一封信 <span>最多 300 字</span>
-              <textarea id="xy-reply-content" maxlength="300" rows="4" placeholder="只交换感受，不交换联系方式。"></textarea>
+              <textarea id="xy-reply-content" maxlength="300" rows="4" placeholder="写一点回复。"></textarea>
             </label>
             <div class="xy-form-actions"><button type="submit" class="xy-primary" id="xy-reply-submit">寄回</button></div>
-          </form>` : '<p class="xy-note">这是你寄出的信。等对方回复后，你会收到一封新的信。</p>'}
+          </form>` : '<p class="xy-note">等对方回复。</p>'}
           <div class="xy-letter-actions">
             <button type="button" class="xy-quiet xy-danger" data-delete-letter="${escapeHtml(letter.id)}">删除这封信</button>
             <button type="button" class="xy-quiet" data-close-modal>关闭</button>
@@ -7071,7 +7066,7 @@
                 body: { replyToId: letter.id, content },
               });
               closeModal();
-              toast("回信已经寄出。");
+              toast("已寄出。");
               await Promise.allSettled([loadInbox(), loadSent()]);
             } catch (error) {
               showError(error);
@@ -7094,7 +7089,7 @@
       try {
         await api(`/api/mailbox/${encodeURIComponent(id)}`, { method: "DELETE" });
         closeModal();
-        toast("这封信已经收起来了。");
+        toast("已删除。");
         await Promise.allSettled([loadInbox(), loadSent(), loadUnread()]);
       } catch (error) {
         showError(error);
@@ -7123,7 +7118,7 @@
           method: "POST",
           body: { toId, content, isAnonymous: els.mailAnon.checked },
         });
-        toast("信已经寄出。");
+        toast("已寄出。");
         els.toId.value = "";
         els.mailContent.value = "";
         els.mailCount.textContent = "0/300";
@@ -7172,16 +7167,16 @@
 
     function renderSelfCheck(selfCheck) {
       if (!selfCheck || !Number(selfCheck.total)) {
-        els.selfcheck.innerHTML = '<p class="xy-empty">最近还没有私密记录。写一条只有自己能看见的话，它会在这里留下痕迹。</p>';
+        els.selfcheck.innerHTML = '<p class="xy-empty">还没有私密记录。</p>';
         return;
       }
       const recent = (selfCheck.recent || []).slice(0, 3).map((item) =>
         `<div><b>一条私密记录</b><span>${escapeHtml(fmtTime(item.createdAt))}</span></div>`
       ).join("");
       els.selfcheck.innerHTML = `
-        <div class="xy-self-head">最近 ${Number(selfCheck.window?.days) || 30} 天，你留下了 ${Number(selfCheck.total) || 0} 条私密记录。</div>
+        <div class="xy-self-head">最近 ${Number(selfCheck.window?.days) || 30} 天，你留下 ${Number(selfCheck.total) || 0} 条私密记录。</div>
         <div class="xy-recent">${recent}</div>
-        <p class="xy-note" style="margin-top:12px;">${escapeHtml(selfCheck.disclaimer || "这不是心理诊断，只是你自己留下的记录。")}</p>
+        <p class="xy-note" style="margin-top:12px;">${escapeHtml(selfCheck.disclaimer || "这不是心理诊断。")}</p>
       `;
     }
 
@@ -7240,14 +7235,14 @@
 
     function showComfort(comfort) {
       if (!comfort?.text) {
-        toast("这句话被收好了。");
+        toast("已保存。");
         return;
       }
       showModal(`<div class="xy-comfort">
         <div class="xy-kicker">PRIVATE / 守夜人</div>
         <h3>我听见了</h3>
         <p>${escapeHtml(comfort.text)}</p>
-        <p class="xy-note">${escapeHtml(comfort.note || "这是一段自动生成的陪伴文字，不是心理咨询。")}</p>
+        <p class="xy-note">${escapeHtml(comfort.note || "自动生成，不是心理咨询。")}</p>
         <div class="xy-actions" style="display:flex;justify-content:flex-end;margin-top:18px;">
           <button type="button" class="xy-primary" data-close-modal>知道了</button>
         </div>
@@ -7267,9 +7262,9 @@
       showModal(`<div class="xy-identity">
         <div class="xy-kicker">ANONYMOUS ID / 只在本机</div>
         <h3>你的匿名身份</h3>
-        <p class="xy-note">这是你在这个浏览器里的随机凭证，不关联姓名、学号或手机号。把它发给想通信的同学，对方才能给你写信。</p>
+        <p class="xy-note">本机生成的随机 ID。发给同学，对方才能写信给你。</p>
         <code>${escapeHtml(state.anonymousId)}</code>
-        <p class="xy-note">不要公开贴出它，也不要在信件里交换手机号或微信。</p>
+        <p class="xy-note">不要公开贴出它。</p>
         <div class="xy-actions">
           <button type="button" class="xy-quiet" data-copy-id>复制匿名 ID</button>
           <button type="button" class="xy-quiet xy-danger" data-rotate-id>换一个匿名身份</button>
@@ -7279,7 +7274,7 @@
     }
 
     async function rotateIdentity() {
-      if (!win.confirm("换一个匿名身份后，这个浏览器将看不到原来的树洞和信箱。确定吗？")) return;
+      if (!win.confirm("换一个匿名身份后，原来的树洞和信箱都看不到了。确定吗？")) return;
       try {
         const payload = await api("/api/session", { method: "POST" });
         state.anonymousId = payload.data.anonymousId;
@@ -7367,7 +7362,7 @@
         }
       }
       const ok = await copyText(state.anonymousId);
-      toast(ok ? "匿名 ID 已复制。" : "复制失败，请手动选中复制。");
+      toast(ok ? "匿名 ID 已复制。" : "复制失败，请手动复制。");
     });
 
     els.feedList.addEventListener("click", (event) => {
@@ -7406,7 +7401,7 @@
       if (close) closeModal();
       const copy = event.target.closest("[data-copy-id]");
       if (copy) {
-        copyText(state.anonymousId).then((ok) => toast(ok ? "匿名 ID 已复制。" : "复制失败，请手动选中复制。"));
+        copyText(state.anonymousId).then((ok) => toast(ok ? "匿名 ID 已复制。" : "复制失败，请手动复制。"));
       }
       const rotate = event.target.closest("[data-rotate-id]");
       if (rotate) rotateIdentity();
@@ -7452,7 +7447,7 @@
         const meta = await api("/api/meta");
         state.meta = meta.data;
       } catch (error) {
-        toast("后端还没有连接。请先启动 npm run dev:memory。");
+        toast("后台还没连上，请先启动服务。");
       }
       fillOptions();
       await Promise.allSettled([loadFeed(true), loadRealtime(), loadUnread()]);
