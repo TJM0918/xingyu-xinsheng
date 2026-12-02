@@ -5782,11 +5782,39 @@
     /* 天空视图 */
     #xy-view-sky { display: none; position: fixed; inset: 0; z-index: 1100; pointer-events: none; }
     #xy-view-sky.on { display: block; }
-    .xy-sky-cta {
-      position: absolute; left: 50%; bottom: clamp(30px, 5vh, 54px); transform: translateX(-50%);
-      display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: auto;
+    .xy-sky-composer {
+      position: absolute; left: 50%; bottom: clamp(24px, 4vh, 44px);
+      transform: translateX(-50%);
+      width: min(660px, calc(100vw - 32px));
+      display: grid; gap: 8px;
+      padding: 12px 14px 12px;
+      border: 1px solid rgba(150, 185, 240, 0.26);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(9, 14, 28, 0.86), rgba(5, 9, 20, 0.80));
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(220, 235, 255, 0.06);
+      backdrop-filter: blur(18px);
+      pointer-events: auto;
+      transition: border-color .25s, background .25s;
     }
-    .xy-sky-cta .xy-primary { padding: 12px 26px; font-size: 13px; }
+    .xy-sky-composer:focus-within {
+      border-color: rgba(175, 212, 255, 0.52);
+      background: linear-gradient(180deg, rgba(11, 17, 33, 0.9), rgba(6, 11, 23, 0.86));
+    }
+    .xy-sky-visibility { justify-self: start; }
+    .xy-sky-composer textarea {
+      width: 100%; resize: none;
+      border: 0; outline: 0; background: transparent;
+      color: var(--ink); font: inherit;
+      font-size: 13px; line-height: 1.8; letter-spacing: .01em;
+      padding: 2px 2px 0;
+    }
+    .xy-sky-composer textarea::placeholder { color: var(--faint); }
+    .xy-sky-bar { display: flex; align-items: center; gap: 12px; }
+    .xy-sky-count {
+      font-family: var(--mono); font-size: 8.5px;
+      letter-spacing: .14em; color: var(--faint);
+    }
+    .xy-sky-bar .xy-primary { margin-left: auto; padding: 8px 20px; font-size: 12px; }
 
     /* 页面面板 */
     .xy-page {
@@ -5875,8 +5903,6 @@
     .xy-form label { display: grid; gap: 7px; color: var(--dim); font-size: 11px; letter-spacing: .03em; }
     .xy-form label > span, .xy-form label > b { color: var(--faint); font-weight: 400; font-size: 10px; }
     .xy-form textarea { resize: vertical; min-height: 120px; line-height: 1.8; }
-    .xy-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .xy-form-row > label { display: grid; }
     .xy-form input[type="range"] { width: 100%; accent-color: #9fc9ff; }
     .xy-form .xy-seg { justify-self: start; }
     .xy-form-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-top: 4px; }
@@ -6044,11 +6070,9 @@
       .xy-toolbar { gap: 5px; }
       .xy-toolbar select { flex: 1; min-width: 92px; }
       .xy-toolbar .xy-quiet { margin-left: 0; }
-      .xy-form-row { grid-template-columns: 1fr; gap: 12px; }
       .xy-stats-top { grid-template-columns: 1fr 1fr; }
       .xy-stats-top .xy-stat:last-child { grid-column: span 2; }
-      .xy-sky-cta { bottom: 22px; }
-      .xy-sky-cta .xy-primary { padding: 11px 22px; }
+      .xy-sky-composer { bottom: 14px; width: calc(100vw - 20px); padding: 10px 11px; }
       .hud { display: none !important; }
       .xy-week-chart { height: 108px; }
     }
@@ -6066,7 +6090,7 @@
         </div>
         <nav class="xy-nav-tabs" id="xy-nav-tabs" aria-label="主导航">
           <button type="button" data-view="sky" class="on">天空</button>
-          <button type="button" data-view="treehole">树洞</button>
+          <button type="button" data-view="treehole">总览</button>
           <button type="button" data-view="mailbox">信箱<span class="xy-badge" id="xy-unread">0</span></button>
           <button type="button" data-view="stats">统计</button>
         </nav>
@@ -6076,21 +6100,28 @@
       </header>
 
       <section id="xy-view-sky" class="xy-view on" aria-label="天空">
-        <div class="xy-sky-cta">
-          <button type="button" id="xy-write" class="xy-primary">写一条心事</button>
-        </div>
+        <form class="xy-sky-composer" id="xy-sky-form" autocomplete="off">
+          <div class="xy-seg xy-sky-visibility" id="xy-sky-visibility" role="group" aria-label="是否公开">
+            <button type="button" data-sky-public="true" class="on">公开</button>
+            <button type="button" data-sky-public="false">私密</button>
+          </div>
+          <textarea id="xy-sky-input" maxlength="500" rows="2" placeholder="你想分享什么？" aria-label="你想分享什么"></textarea>
+          <div class="xy-sky-bar">
+            <span class="xy-sky-count" id="xy-sky-count">0/500</span>
+            <button type="submit" class="xy-primary" id="xy-sky-send">发送</button>
+          </div>
+        </form>
       </section>
 
-      <section id="xy-view-treehole" class="xy-page" aria-label="树洞">
+      <section id="xy-view-treehole" class="xy-page" aria-label="总览">
         <div class="xy-page-head">
           <div>
-            <div class="xy-kicker">TREEHOLE / 01</div>
-            <h2>树洞</h2>
+            <div class="xy-kicker">OVERVIEW / 01</div>
+            <h2>总览</h2>
           </div>
           <div class="xy-tabs" id="xy-tree-tabs" role="tablist">
             <button type="button" data-ttab="feed" class="on" role="tab">广场</button>
             <button type="button" data-ttab="mine" role="tab">我的</button>
-            <button type="button" data-ttab="write" role="tab">写一条</button>
           </div>
         </div>
 
@@ -6112,39 +6143,6 @@
             <button type="button" id="xy-mine-refresh" class="xy-quiet">刷新</button>
           </div>
           <div id="xy-mine-list" class="xy-list"></div>
-        </div>
-
-        <div id="xy-tree-write" class="xy-page-body hidden">
-          <form id="xy-tree-form" class="xy-form" autocomplete="off">
-            <label>想说的话 <span id="xy-tree-count">0/500</span>
-              <textarea id="xy-tree-content" maxlength="500" rows="6" placeholder="你想分享什么？"></textarea>
-            </label>
-
-            <label>校区 / 地点
-              <select id="xy-location"></select>
-            </label>
-
-            <label class="xy-check"><input type="checkbox" id="xy-private" /> 私密 · 仅自己可见</label>
-
-            <div id="xy-timing">
-              <label>发布时间</label>
-              <div class="xy-seg" id="xy-timing-seg">
-                <button type="button" data-timing="now" class="on">即时发布</button>
-                <button type="button" data-timing="scheduled">预计时间发布</button>
-              </div>
-            </div>
-
-            <label id="xy-schedule-at" class="hidden">选择公开时间
-              <input id="xy-publish-at" type="datetime-local" />
-            </label>
-
-            <p class="xy-note" id="xy-mode-note">只有你能看见，不进公开池。</p>
-
-            <div class="xy-form-actions">
-              <button type="submit" id="xy-tree-submit" class="xy-primary">收好这句话</button>
-            </div>
-            <p class="xy-note">发送时会分析情绪，只用来决定星星落点。</p>
-          </form>
         </div>
       </section>
 
@@ -6267,29 +6265,21 @@
       unread: $("#xy-unread", doc),
       idBtn: $("#xy-id-btn", doc),
       skyView: $("#xy-view-sky", doc),
-      write: $("#xy-write", doc),
+      skyForm: $("#xy-sky-form", doc),
+      skyVisibility: $("#xy-sky-visibility", doc),
+      skyInput: $("#xy-sky-input", doc),
+      skyCount: $("#xy-sky-count", doc),
+      skySend: $("#xy-sky-send", doc),
       treeView: $("#xy-view-treehole", doc),
       treeTabs: $("#xy-tree-tabs", doc),
       treeFeed: $("#xy-tree-feed", doc),
       treeMine: $("#xy-tree-mine", doc),
-      treeWrite: $("#xy-tree-write", doc),
       sort: $("#xy-sort", doc),
       feedRefresh: $("#xy-feed-refresh", doc),
       feedList: $("#xy-feed-list", doc),
       feedMore: $("#xy-feed-more", doc),
       mineRefresh: $("#xy-mine-refresh", doc),
       mineList: $("#xy-mine-list", doc),
-      treeForm: $("#xy-tree-form", doc),
-      treeContent: $("#xy-tree-content", doc),
-      treeCount: $("#xy-tree-count", doc),
-      location: $("#xy-location", doc),
-      privateCheck: $("#xy-private", doc),
-      timing: $("#xy-timing", doc),
-      timingSeg: $("#xy-timing-seg", doc),
-      scheduleAt: $("#xy-schedule-at", doc),
-      publishAt: $("#xy-publish-at", doc),
-      modeNote: $("#xy-mode-note", doc),
-      treeSubmit: $("#xy-tree-submit", doc),
       mailView: $("#xy-view-mailbox", doc),
       mailTabs: $("#xy-mail-tabs", doc),
       mailInbox: $("#xy-mail-inbox", doc),
@@ -6329,7 +6319,6 @@
       meta: null,
       anonymousId: "",
       isPublic: true,
-      timing: "now",
       feed: { items: [], page: 0, hasMore: false, loading: false },
       mine: [],
       inbox: [],
@@ -6631,19 +6620,6 @@
 
     win.addEventListener("resize", hideStarTip);
 
-    /* ---------------- 元信息 ---------------- */
-    function fillOptions() {
-      const meta = state.meta || FALLBACK_META;
-      const locations = meta.campusLocations?.length
-        ? meta.campusLocations
-        : FALLBACK_META.campusLocations;
-
-      els.location.innerHTML = locations
-        .map((item) => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`)
-        .join("");
-      els.location.value = "unspecified";
-    }
-
     /* ---------------- 视图切换 ---------------- */
     function setNav(view) {
       $$("[data-view]", els.navTabs).forEach((button) => {
@@ -6677,17 +6653,15 @@
     }
 
     function switchTreeTab(tab) {
-      state.treeTab = tab;
+      state.treeTab = tab === "mine" ? "mine" : "feed";
       $$("[data-ttab]", els.treeTabs).forEach((button) => {
-        button.classList.toggle("on", button.dataset.ttab === tab);
+        button.classList.toggle("on", button.dataset.ttab === state.treeTab);
       });
-      els.treeFeed.classList.toggle("hidden", tab !== "feed");
-      els.treeMine.classList.toggle("hidden", tab !== "mine");
-      els.treeWrite.classList.toggle("hidden", tab !== "write");
+      els.treeFeed.classList.toggle("hidden", state.treeTab !== "feed");
+      els.treeMine.classList.toggle("hidden", state.treeTab !== "mine");
 
-      if (tab === "feed" && !state.feed.items.length) loadFeed(true);
-      if (tab === "mine") loadMine();
-      if (tab === "write") win.setTimeout(() => els.treeContent.focus(), 80);
+      if (state.treeTab === "feed" && !state.feed.items.length) loadFeed(true);
+      if (state.treeTab === "mine") loadMine();
     }
 
     function switchMailTab(tab) {
@@ -6856,88 +6830,44 @@
       }
     }
 
-    /* ---------------- 发布 ---------------- */
-    function updateTreeCount() {
-      els.treeCount.textContent = `${els.treeContent.value.length}/500`;
+    /* ---------------- 天空：直接写一条 ---------------- */
+    function updateSkyCount() {
+      els.skyCount.textContent = `${els.skyInput.value.length}/500`;
     }
 
     function setVisibility(isPublic) {
       state.isPublic = Boolean(isPublic);
-      if (els.privateCheck) els.privateCheck.checked = !state.isPublic;
-      if (!state.isPublic) state.timing = "now";
-      els.timing.classList.toggle("hidden", !state.isPublic);
-      updateTimingUI();
-      els.modeNote.textContent = state.isPublic
-        ? "发布后进入天空，公开可见。"
-        : "只有你能看见，不进公开池。";
-    }
-
-    function updateTimingUI() {
-      $$("[data-timing]", els.timingSeg).forEach((button) => {
-        button.classList.toggle("on", button.dataset.timing === state.timing);
+      $$("[data-sky-public]", els.skyVisibility).forEach((button) => {
+        button.classList.toggle("on", String(button.dataset.skyPublic) === String(state.isPublic));
       });
-      const scheduled = state.isPublic && state.timing === "scheduled";
-      els.scheduleAt.classList.toggle("hidden", !scheduled);
-      if (!scheduled) els.publishAt.value = "";
-      els.treeSubmit.textContent = !state.isPublic
-        ? "收好这句话"
-        : state.timing === "scheduled"
-          ? "定时放进天空"
-          : "放进天空";
+      els.skySend.textContent = state.isPublic ? "发送" : "收好";
     }
 
-    function setTiming(timing) {
-      state.timing = timing === "scheduled" ? "scheduled" : "now";
-      updateTimingUI();
+    function resetSkyForm() {
+      els.skyInput.value = "";
+      updateSkyCount();
     }
 
-    function resetTreeForm() {
-      els.treeContent.value = "";
-      els.publishAt.value = "";
-      els.location.value = "unspecified";
-      state.timing = "now";
-      setVisibility(true);
-      updateTreeCount();
-    }
-
-    async function submitTree(event) {
+    async function submitSky(event) {
       event.preventDefault();
       if (state.busy.tree) return;
 
-      const content = els.treeContent.value.trim();
+      const content = els.skyInput.value.trim();
       if (!content) {
         toast("先写一点什么吧。");
-        els.treeContent.focus();
+        els.skyInput.focus();
         return;
       }
 
       const payload = {
         content,
         isPublic: state.isPublic,
-        campusLocation: els.location.value || "unspecified",
+        campusLocation: "unspecified",
       };
 
-      if (state.isPublic && state.timing === "scheduled") {
-        if (!els.publishAt.value) {
-          toast("请选择预计公开时间。");
-          return;
-        }
-        const date = new Date(els.publishAt.value);
-        if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now() + 60000) {
-          toast("时间要晚于当前 1 分钟。");
-          return;
-        }
-        const twoYears = Date.now() + 2 * 365 * 24 * 60 * 60 * 1000;
-        if (date.getTime() > twoYears) {
-          toast("最多支持两年后。");
-          return;
-        }
-        payload.publishAt = date.toISOString();
-      }
-
       state.busy.tree = true;
-      els.treeSubmit.disabled = true;
-      els.treeSubmit.textContent = "正在放上去…";
+      els.skySend.disabled = true;
+      els.skySend.textContent = "发送中…";
 
       try {
         // 情绪只用于决定星星落在哪一段，不在界面上展示给用户。
@@ -6953,7 +6883,7 @@
           else if (analysis.data?.polarity === "negative") emotion = "negative";
           intensity = Math.max(1, Math.min(10, Math.round((Number(analysis.data?.arousal) || 0.3) * 10)));
         } catch {
-          // 分析失败时使用温和的中性值，不打断发布；树洞接口仍会再次做安全审核。
+          // 分析失败时使用温和的中性值，不打断发布；接口仍会再做一次安全审核。
         }
         payload.emotion = emotion;
         payload.intensity = intensity;
@@ -6961,30 +6891,23 @@
         const result = await api("/api/treeholes", { method: "POST", body: payload });
         const item = result.data;
 
+        resetSkyForm();
+
         if (item.visibility === "public") {
           spawnOne(item);
           toast("已经升上天空。");
-          resetTreeForm();
           await Promise.allSettled([loadFeed(true), loadRealtime()]);
-          switchView("sky");
-        } else if (item.visibility === "scheduled") {
-          toast("已经设好时间，到点会自动出现。");
-          resetTreeForm();
-          await Promise.allSettled([loadMine(), loadFeed(true), loadRealtime()]);
-          switchView("sky");
         } else {
-          resetTreeForm();
           if (item.comfort) showComfort(item.comfort);
           else toast("已保存。");
           await loadMine();
-          switchTreeTab("mine");
         }
       } catch (error) {
         showError(error);
       } finally {
         state.busy.tree = false;
-        els.treeSubmit.disabled = false;
-        els.treeSubmit.textContent = state.isPublic ? "放进天空" : "收好这句话";
+        els.skySend.disabled = false;
+        els.skySend.textContent = state.isPublic ? "发送" : "收好";
       }
     }
 
@@ -7334,10 +7257,6 @@
     });
 
     els.idBtn.addEventListener("click", showIdentity);
-    els.write.addEventListener("click", () => {
-      switchView("treehole");
-      switchTreeTab("write");
-    });
 
     els.feedRefresh.addEventListener("click", () => loadFeed(true));
     els.feedMore.addEventListener("click", () => loadFeed(false));
@@ -7351,17 +7270,13 @@
       select.addEventListener("change", () => loadFeed(true));
     });
 
-    els.timingSeg.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-timing]");
-      if (button) setTiming(button.dataset.timing);
+    els.skyVisibility.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-sky-public]");
+      if (button) setVisibility(button.dataset.skyPublic === "true");
     });
 
-    els.privateCheck.addEventListener("change", () => {
-      setVisibility(!els.privateCheck.checked);
-    });
-
-    els.treeContent.addEventListener("input", updateTreeCount);
-    els.treeForm.addEventListener("submit", submitTree);
+    els.skyInput.addEventListener("input", updateSkyCount);
+    els.skyForm.addEventListener("submit", submitSky);
 
     els.mailContent.addEventListener("input", () => {
       els.mailCount.textContent = `${els.mailContent.value.length}/300`;
@@ -7446,22 +7361,20 @@
     win.addEventListener("pagehide", () => win.clearInterval(state.unreadTimer));
     win.addEventListener("beforeunload", () => win.clearInterval(state.unreadTimer));
 
-    fillOptions();
     setVisibility(true);
-    updateTreeCount();
+    updateSkyCount();
     renderFeed("正在读取今晚的天空…");
     renderDistribution();
     renderWeek([]);
     renderSelfCheck(null);
 
-    // 首屏写下的那句话：带进「写一条」，公开还是私密由用户自己定
+    // 首页写下的那句话：直接填进天空的输入框，公开还是私密由用户自己定
     const draft = String(window.__xyDraft || "").trim();
     window.__xyDraft = "";
     if (draft) {
-      els.treeContent.value = draft.slice(0, 500);
-      updateTreeCount();
-      switchView("treehole");
-      switchTreeTab("write");
+      els.skyInput.value = draft.slice(0, 500);
+      updateSkyCount();
+      els.skyInput.focus();
     }
 
     (async () => {
@@ -7475,7 +7388,6 @@
       } catch (error) {
         toast("后台还没连上，请先启动服务。");
       }
-      fillOptions();
       await Promise.allSettled([loadFeed(true), loadRealtime(), loadUnread()]);
     })();
   }
