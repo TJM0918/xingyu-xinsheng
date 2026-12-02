@@ -4333,7 +4333,8 @@
     }
 
     // ---- 悬停一颗星：显示那句心事 ----
-    if (hoveredCluster && hoveredCluster.hover > 0.35) {
+    // 功能层接管后（__starTipActive），改用 DOM 提示框，画布上就不再重复写一遍
+    if (hoveredCluster && hoveredCluster.hover > 0.35 && !window.__starTipActive) {
       const c = hoveredCluster;
       ctx.globalAlpha = c.hover;
       ctx.textAlign = "center";
@@ -4666,6 +4667,8 @@
 
   window.__skyRender = renderSky;
   window.__skyStats = skyStats;
+  // 给功能层做"点星"用：按屏幕坐标找到被指到的那一团星
+  window.__clusterAt = clusterAt;
 
   // 和"你"落在同一段（±0.15）的有几个人
   window.__sameBand = function (v) {
@@ -5746,6 +5749,7 @@
       text-transform: uppercase;
     }
     .xy-kicker em { margin-left: auto; color: var(--faint); font-style: normal; letter-spacing: .14em; }
+    .xy-kicker.xy-kicker-solo em { margin-left: 0; color: #93a4c4; font-size: 9.5px; letter-spacing: .20em; }
     .xy-note { margin: 0; color: var(--faint); font-size: 11px; line-height: 1.8; }
     .xy-empty {
       margin: 0; padding: 26px 18px; text-align: center;
@@ -5970,6 +5974,44 @@
     }
     .xy-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+    /* 星空：悬浮读一句，点击看整段 */
+    .xy-star-tip {
+      position: fixed; z-index: 1500; left: 0; top: 0; max-width: 288px;
+      padding: 10px 12px 9px; border-radius: 12px;
+      border: 1px solid rgba(160, 200, 255, 0.26);
+      background: linear-gradient(180deg, rgba(10, 16, 34, 0.95), rgba(5, 9, 20, 0.93));
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(220, 235, 255, 0.07);
+      backdrop-filter: blur(14px);
+      pointer-events: none; opacity: 0; transform: translateY(4px);
+      transition: opacity .16s ease, transform .16s ease;
+    }
+    .xy-star-tip.on { opacity: 1; transform: translateY(0); }
+    .xy-star-tip p {
+      margin: 0; color: #e6efff; font-size: 12.5px; line-height: 1.75; word-break: break-word;
+      display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .xy-star-tip .xy-star-tip-meta {
+      display: flex; gap: 10px; justify-content: space-between; margin-top: 7px;
+      color: var(--faint); font-family: var(--mono); font-size: 8.5px; letter-spacing: .12em;
+    }
+    .xy-star-tip .xy-star-tip-hint { display: block; margin-top: 6px; color: #8fd0ff; font-size: 9.5px; letter-spacing: .1em; }
+
+    .xy-star-detail .xy-kicker { margin-bottom: 12px; padding-right: 34px; }
+    .xy-star-detail h3 {
+      margin: 0 0 6px; font-family: var(--serif); font-weight: 400;
+      font-size: 24px; letter-spacing: .04em; color: #eef4ff;
+    }
+    .xy-star-detail .xy-star-lead { margin: 0 0 16px; color: var(--faint); font-size: 11px; line-height: 1.9; }
+    .xy-star-list { display: grid; gap: 10px; max-height: 46vh; overflow: auto; padding-right: 4px; }
+    .xy-star-post {
+      padding: 13px 14px; border: 1px solid rgba(150, 180, 235, 0.16); border-radius: 11px;
+      background: rgba(255, 255, 255, 0.028);
+    }
+    .xy-star-post p { margin: 0; color: #dfe9fb; font-size: 13px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
+    .xy-star-meta { display: flex; gap: 10px; margin-top: 8px; color: var(--faint); font-family: var(--mono); font-size: 8.5px; letter-spacing: .12em; }
+    .xy-star-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+    .xy-star-nav span { color: var(--faint); font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; }
+
     /* 隐藏原有演示控件，保留星空、HUD 与光效 */
     .composer, .found-chip, #moodBtn, #skyline, .quiet-acts, #verdict, #memory, #sayline { display: none !important; }
 
@@ -6030,7 +6072,7 @@
 
       <section id="xy-view-sky" class="xy-view on" aria-label="天空">
         <aside class="xy-sky-card">
-          <div class="xy-kicker"><span>PUBLIC RESONANCE</span><em id="xy-live-total">0 颗星</em></div>
+          <div class="xy-kicker xy-kicker-solo"><em id="xy-live-total">0 颗星</em></div>
           <div id="xy-sky-feed" class="xy-mini-feed">
             <p class="xy-empty">正在读取今晚的天空…</p>
           </div>
@@ -6189,6 +6231,7 @@
       </section>
     </div>
 
+    <div id="xy-star-tip" class="xy-star-tip" aria-hidden="true"></div>
     <div id="xy-modal" class="xy-modal" aria-hidden="true">
       <div class="xy-modal-card" role="dialog" aria-modal="true" aria-label="详情">
         <button type="button" class="xy-modal-x" id="xy-modal-x" aria-label="关闭">×</button>
@@ -6222,6 +6265,9 @@
     style.textContent = CSS;
     doc.head.appendChild(style);
     doc.body.insertAdjacentHTML("beforeend", HTML);
+
+    // 画布上的悬停文案交给这里的 DOM 提示框，画布自己不再贴一遍
+    win.__starTipActive = true;
 
     const $ = (selector, root = doc) => root.querySelector(selector);
     const $$ = (selector, root = doc) => Array.from(root.querySelectorAll(selector));
@@ -6282,6 +6328,7 @@
       dist: $("#xy-dist", doc),
       week: $("#xy-week", doc),
       selfcheck: $("#xy-selfcheck", doc),
+      starTip: $("#xy-star-tip", doc),
       modal: $("#xy-modal", doc),
       modalX: $("#xy-modal-x", doc),
       modalBody: $("#xy-modal-body", doc),
@@ -6304,6 +6351,7 @@
       stats: null,
       statsLoading: false,
       modalOpen: false,
+      starIndex: 0,
       busy: { tree: false, mail: false, reply: false },
       unreadTimer: 0,
     };
@@ -6439,6 +6487,163 @@
       toast(error?.message || "操作失败，请稍后再试");
     }
 
+    /* ---------------- 星空：悬浮读一句，点击看整段 ---------------- */
+    // 每一团星 = 同一段情绪里的若干条心事；鼠标停上去先给你一句，
+    // 点一下把这一团里的心事整段读完，还能在相邻的星之间来回翻。
+    const sceneLabel = (value) => {
+      if (!value) return "";
+      const list = state.meta?.sceneTags || FALLBACK_META.sceneTags;
+      return list.find((item) => item.value === value)?.label || "";
+    };
+
+    const starPostsOf = (cluster) => {
+      if (!cluster) return [];
+      if (Array.isArray(cluster.posts) && cluster.posts.length) return cluster.posts;
+      const samples = Array.isArray(cluster.samples) ? cluster.samples : [];
+      const text = samples.length ? String(samples[samples.length - 1] || "") : "";
+      return text ? [{ content: text }] : [];
+    };
+
+    const starClusters = () => {
+      const all = Array.isArray(win.__allClusters) ? win.__allClusters : [];
+      return all.filter((cluster) => starPostsOf(cluster).length > 0);
+    };
+
+    function hideStarTip() {
+      if (!els.starTip) return;
+      els.starTip.classList.remove("on");
+      els.starTip.setAttribute("aria-hidden", "true");
+    }
+
+    function placeStarTip(event) {
+      const tip = els.starTip;
+      if (!tip) return;
+      const box = tip.getBoundingClientRect();
+      const gap = 18;
+      const pad = 12;
+      let left = event.clientX + gap;
+      let top = event.clientY + gap;
+      if (left + box.width > win.innerWidth - pad) left = event.clientX - box.width - gap;
+      if (top + box.height > win.innerHeight - pad) top = event.clientY - box.height - gap;
+      tip.style.left = Math.round(Math.max(pad, left)) + "px";
+      tip.style.top = Math.round(Math.max(pad, top)) + "px";
+    }
+
+    function showStarTip(cluster, event) {
+      const tip = els.starTip;
+      if (!tip) return;
+      const posts = starPostsOf(cluster);
+      if (!posts.length) {
+        hideStarTip();
+        return;
+      }
+
+      const latest = posts[0] || {};
+      const meta = [fmtTime(latest.publishAt || latest.createdAt), sceneLabel(latest.sceneTag)]
+        .filter(Boolean)
+        .join(" · ");
+      const hint = posts.length > 1
+        ? "点击读这一段的 " + posts.length + " 条心事"
+        : "点击读完整内容";
+
+      tip.innerHTML =
+        "<p>" + escapeHtml(latest.content || "") + "</p>" +
+        '<div class="xy-star-tip-meta"><span>' + escapeHtml(meta || "今晚") + "</span>" +
+        "<span>" + posts.length + " 条</span></div>" +
+        '<span class="xy-star-tip-hint">' + escapeHtml(hint) + "</span>";
+
+      tip.classList.add("on");
+      tip.setAttribute("aria-hidden", "false");
+      placeStarTip(event);
+    }
+
+    function renderStarModal() {
+      const list = starClusters();
+      if (!list.length) {
+        closeModal();
+        toast("这片天空还没有可读的心事。");
+        return;
+      }
+
+      const index = Math.min(Math.max(Number(state.starIndex) || 0, 0), list.length - 1);
+      state.starIndex = index;
+      const posts = starPostsOf(list[index]).slice();
+
+      const body = posts.map((post) => {
+        const meta = [fmtTime(post.publishAt || post.createdAt), sceneLabel(post.sceneTag)]
+          .filter(Boolean)
+          .join(" · ");
+        return '<article class="xy-star-post">' +
+          "<p>" + escapeHtml(post.content || "") + "</p>" +
+          (meta ? '<div class="xy-star-meta"><span>' + escapeHtml(meta) + "</span></div>" : "") +
+          "</article>";
+      }).join("");
+
+      showModal(
+        '<div class="xy-star-detail">' +
+        '<div class="xy-kicker"><span>这一段夜空</span><em>' + posts.length + " 条心事</em></div>" +
+        "<h3>今晚有人把话放在这里</h3>" +
+        '<p class="xy-star-lead">这些星落在同一段情绪里，所以被画在了一起。它们来自不同的人，只是刚好同频。</p>' +
+        '<div class="xy-star-list">' + body + "</div>" +
+        '<div class="xy-star-nav">' +
+        '<button type="button" class="xy-quiet" data-star-nav="-1"' + (index === 0 ? " disabled" : "") + ">‹ 上一段</button>" +
+        "<span>" + (index + 1) + " / " + list.length + "</span>" +
+        '<button type="button" class="xy-quiet" data-star-nav="1"' + (index === list.length - 1 ? " disabled" : "") + ">下一段 ›</button>" +
+        "</div>" +
+        "</div>"
+      );
+    }
+
+    function openStar(cluster) {
+      hideStarTip();
+      const index = starClusters().indexOf(cluster);
+      state.starIndex = index >= 0 ? index : 0;
+      renderStarModal();
+    }
+
+    function starAt(event) {
+      if (state.modalOpen) return null;
+      if (state.view !== "sky") return null;
+      const target = event.target;
+      if (target && typeof target.closest === "function" &&
+          target.closest("#xy-app, #xy-modal, #xy-toast, form, aside.hud")) {
+        return null;
+      }
+      if (typeof win.__clusterAt !== "function") return null;
+      return win.__clusterAt(event.clientX, event.clientY) || null;
+    }
+
+    let hoverStarCluster = null;
+
+    doc.addEventListener("pointermove", (event) => {
+      const cluster = starAt(event);
+      if (!cluster) {
+        if (hoverStarCluster) {
+          hoverStarCluster = null;
+          hideStarTip();
+        }
+        return;
+      }
+      if (cluster !== hoverStarCluster) {
+        hoverStarCluster = cluster;
+        showStarTip(cluster, event);
+        return;
+      }
+      placeStarTip(event);
+    }, { passive: true });
+
+    doc.addEventListener("click", (event) => {
+      const cluster = starAt(event);
+      if (cluster) openStar(cluster);
+    });
+
+    win.addEventListener("pointerleave", () => {
+      hoverStarCluster = null;
+      hideStarTip();
+    });
+
+    win.addEventListener("resize", hideStarTip);
+
     /* ---------------- 元信息 ---------------- */
     function fillOptions() {
       const meta = state.meta || FALLBACK_META;
@@ -6466,6 +6671,11 @@
       els.treeView.classList.toggle("on", view === "treehole");
       els.mailView.classList.toggle("on", view === "mailbox");
       els.statsView.classList.toggle("on", view === "stats");
+
+      if (view !== "sky") {
+        hoverStarCluster = null;
+        hideStarTip();
+      }
 
       if (view === "treehole") {
         if (state.treeTab === "feed" && !state.feed.items.length) loadFeed(true);
@@ -6625,6 +6835,13 @@
       }
     }
 
+    // 把星团和它背后的心事绑在一起，悬浮/点击时才有东西可看
+    function attachStar(cluster, star) {
+      if (!cluster || !star) return;
+      if (!Array.isArray(cluster.posts)) cluster.posts = [];
+      cluster.posts.push(star);
+    }
+
     function spawnSky(stars) {
       try {
         if (Array.isArray(win.__allClusters)) win.__allClusters.length = 0;
@@ -6632,7 +6849,10 @@
         for (const star of stars.slice(0, 32)) {
           if (!star || !star.content || seen.has(star.content)) continue;
           seen.add(star.content);
-          win.__spawnCluster(star.content, Number(star.valence) || 0, Number(star.arousal) || 0.2);
+          attachStar(
+            win.__spawnCluster(star.content, Number(star.valence) || 0, Number(star.arousal) || 0.2),
+            star
+          );
         }
         if (typeof win.__skyRender === "function") win.__skyRender();
       } catch (error) {
@@ -6644,7 +6864,10 @@
       if (!item || item.visibility !== "public") return;
       try {
         if (typeof win.__spawnCluster === "function") {
-          win.__spawnCluster(item.content, valenceOf(item.emotion), (Number(item.intensity) || 5) / 10);
+          attachStar(
+            win.__spawnCluster(item.content, valenceOf(item.emotion), (Number(item.intensity) || 5) / 10),
+            item
+          );
           if (typeof win.__skyRender === "function") win.__skyRender();
         }
       } catch (error) {
@@ -7235,6 +7458,12 @@
       if (rotate) rotateIdentity();
       const remove = event.target.closest("[data-delete-letter]");
       if (remove) deleteLetter(remove.dataset.deleteLetter);
+
+      const nav = event.target.closest("[data-star-nav]");
+      if (nav) {
+        state.starIndex = (Number(state.starIndex) || 0) + Number(nav.dataset.starNav);
+        renderStarModal();
+      }
     });
 
     doc.addEventListener("keydown", (event) => {
