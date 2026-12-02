@@ -1135,6 +1135,7 @@
     mouse.ty = (e.clientY / H) * 2 - 1;
   }, { passive: true });
 
+
   let rzTimer = 0;
   window.addEventListener("resize", () => {
     clearTimeout(rzTimer);
@@ -3005,28 +3006,37 @@
     };
   }
 
-  // 一条心事一颗星：以 (valence, arousal) 为锚点，用黄金角螺旋找最近的不重叠位置。
-  // 结果只依赖「内容 + 顺序」，所以窗口变化重算时不会乱跳。
-  const MIN_STAR_GAP = 58;
-
-  function layoutOf(text, valence, arousal, index, taken) {
+  // 一条心事一颗星：位置只由 (valence, arousal) 决定。
+  // 相似的心事会自然叠在一起 —— 想看清就滚轮放大，靠在一起的星会散开。
+  // 只加一点确定性抖动，让坐标完全相同的心事不完全重合。
+  function layoutOf(text, valence, arousal, index) {
     const base = posOf(valence, arousal);
     const rng = mulberry32(hashSeed(text) + index * 7919);
-    const baseAngle = rng() * TAU;
-    const placed = Array.isArray(taken) ? taken : [];
-
-    for (let attempt = 0; attempt < 48; attempt += 1) {
-      const radius = attempt === 0 ? 0 : 30 + attempt * 17;
-      const angle = baseAngle + attempt * 2.399963; // 黄金角，均匀铺开
-      const x = Math.max(W * 0.08, Math.min(W * 0.92, base.x + Math.cos(angle) * radius));
-      const y = Math.max(H * 0.11, Math.min(H * 0.79, base.y + Math.sin(angle) * radius * 0.82));
-      const free = placed.every((p) => Math.hypot(p.x - x, p.y - y) > MIN_STAR_GAP);
-      if (free) return { x: x, y: y };
-    }
-
-    return { x: base.x, y: base.y };
+    return {
+      x: base.x + (rng() - 0.5) * 18,
+      y: base.y + (rng() - 0.5) * 16,
+    };
   }
 
+  /* ---- 相机：滚轮缩放，围绕指针 ---- */
+  const camera = { scale: 1, x: 0, y: 0 };
+  window.__camera = camera; // 调试/自动化用
+  const CAMERA_MIN = 1;
+  const CAMERA_MAX = 4;
+
+  function clampCamera() {
+    const vw = W * camera.scale;
+    const vh = H * camera.scale;
+    camera.x = vw <= W ? (W - vw) / 2 : Math.min(0, Math.max(W - vw, camera.x));
+    camera.y = vh <= H ? (H - vh) / 2 : Math.min(0, Math.max(H - vh, camera.y));
+  }
+
+  function screenToWorld(px, py) {
+    return {
+      x: (px - camera.x) / camera.scale,
+      y: (py - camera.y) / camera.scale,
+    };
+  }
   function addCluster(text, valence, arousal, opts) {
     const o = opts || {};
     const v0 = Math.max(-1, Math.min(1, valence));
@@ -3040,7 +3050,7 @@
     }
 
     const idx = clusters.length;
-    const pos = layoutOf(text, v0, a0, idx, clusters);
+    const pos = layoutOf(text, v0, a0, idx);
     const x = pos.x;
     const y = pos.y;
 
@@ -3281,10 +3291,11 @@
   }
 
   function clusterAt(px, py) {
+    const world = screenToWorld(px, py);
     let best = null;
     let bestD = Infinity;
     for (const c of clusters) {
-      const d = Math.hypot(px - c.x, py - c.y);
+      const d = Math.hypot(world.x - c.x, world.y - c.y);
       const rad = 22 + c.coreR * 2;
       if (d < rad && d < bestD) { bestD = d; best = c; }
     }
@@ -3785,12 +3796,10 @@
 
   // 窗口变了，情绪星和小东西要重新摆
   function rebuildLayout() {
-    const placed = [];
     for (const c of clusters) {
-      const p = layoutOf(c.text, c.valence, c.arousal, c.idx, placed);
+      const p = layoutOf(c.text, c.valence, c.arousal, c.idx);
       c.x = p.x;
       c.y = p.y;
-      placed.push({ x: p.x, y: p.y });
     }
     buildObjects();
   }
@@ -3886,6 +3895,11 @@
       ctx.fillStyle = "#03050c";
       ctx.fillRect(0, 0, W, H);
     }
+
+    // 相机：滚轮放大后，靠得近的星会自然散开
+    ctx.save();
+    ctx.translate(camera.x, camera.y);
+    ctx.scale(camera.scale, camera.scale);
 
     // ---- 星辰 ----
     ctx.globalCompositeOperation = "lighter";
@@ -4326,24 +4340,26 @@
     // 功能层接管后（__starTipActive），改用 DOM 提示框，画布上就不再重复写一遍
     if (hoveredCluster && hoveredCluster.hover > 0.35 && !window.__starTipActive) {
       const c = hoveredCluster;
+      // 放大时文字不跟着变大，否则会很夸张
+      const hInv = 1 / camera.scale;
       ctx.globalAlpha = c.hover;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.font = '500 15px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = '500 ' + (15 * hInv) + 'px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = "rgba(225,235,255,0.92)";
       const people = c.weight || 1;
       const head = c.silent
         ? "有人今晚不想说话"
         : "这一段今晚有 " + people + " 个人";
-      ctx.fillText(head, c.x - smx * 12, c.y - smy * 10 + c.coreR * 4.2 + 10);
+      ctx.fillText(head, c.x - smx * 12, c.y - smy * 10 + c.coreR * 4.2 + 10 * hInv);
 
       if (c.samples && c.samples.length) {
         const last = c.samples[c.samples.length - 1];
         const sub = last.length > 22 ? last.slice(0, 22) + "…" : last;
         ctx.globalAlpha = c.hover * 0.55;
-        ctx.font = '400 12.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.font = '400 ' + (12.5 * hInv) + 'px "PingFang SC", "Microsoft YaHei", sans-serif';
         ctx.fillStyle = "rgba(190,210,240,0.9)";
-        ctx.fillText("“" + sub + "”", c.x - smx * 12, c.y - smy * 10 + c.coreR * 4.2 + 30);
+        ctx.fillText("“" + sub + "”", c.x - smx * 12, c.y - smy * 10 + c.coreR * 4.2 + 30 * hInv);
       }
     }
 
@@ -4354,25 +4370,26 @@
     {
       const left = arcPos(-1);
       const right = arcPos(1);
+      const aInv = 1 / camera.scale;
 
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
 
       ctx.strokeStyle = "rgba(150,175,215,0.26)";
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1 * aInv;
       ctx.beginPath();
-      ctx.moveTo(left.x - 16, left.y + 24);
-      ctx.lineTo(left.x + 16, left.y + 24);
-      ctx.moveTo(right.x - 16, right.y + 24);
-      ctx.lineTo(right.x + 16, right.y + 24);
+      ctx.moveTo(left.x - 16 * aInv, left.y + 24 * aInv);
+      ctx.lineTo(left.x + 16 * aInv, left.y + 24 * aInv);
+      ctx.moveTo(right.x - 16 * aInv, right.y + 24 * aInv);
+      ctx.lineTo(right.x + 16 * aInv, right.y + 24 * aInv);
       ctx.stroke();
 
-      ctx.font = '400 11px ui-monospace, "SF Mono", Consolas, monospace';
+      ctx.font = '400 ' + (11 * aInv) + 'px ui-monospace, "SF Mono", Consolas, monospace';
       ctx.fillStyle = "rgba(158,178,214,0.55)";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
-      ctx.fillText("更低落", left.x, left.y + 32);
-      ctx.fillText("更明亮", right.x, right.y + 32);
+      ctx.fillText("更低落", left.x, left.y + 32 * aInv);
+      ctx.fillText("更明亮", right.x, right.y + 32 * aInv);
     }
 
     // 每 2 秒刷新一次"今晚的天空"
@@ -4380,6 +4397,8 @@
       window.__skyAt = t + 2;
       if (window.__skyRender) window.__skyRender();
     }
+
+    ctx.restore();
 
     // ---- WebGL 星云 ----
     if (gl) {
@@ -4434,16 +4453,36 @@
       return;
     }
 
+    const world = screenToWorld(e.clientX, e.clientY);
     const hit = clusterAt(e.clientX, e.clientY);
     if (hit) {
       hit.flash = 1;
-      addRipple(e.clientX, e.clientY, hit.color, 200, 1.4);
+      addRipple(world.x, world.y, hit.color, 200, 1.4);
       return;
     }
 
-    addRipple(e.clientX, e.clientY, "rgb(150,180,255)", 120, 1.6);
-    addRipple(e.clientX, e.clientY, "rgb(150,180,255)", 220, 1.0);
+    addRipple(world.x, world.y, "rgb(150,180,255)", 120, 1.6);
+    addRipple(world.x, world.y, "rgb(150,180,255)", 220, 1.0);
   });
+
+  // 滚轮缩放：围绕指针放大，靠在一起的星会散开
+  window.addEventListener("wheel", (e) => {
+    const el = e.target;
+    if (el && typeof el.closest === "function" && el.closest("form, #xy-app, #xy-modal")) return;
+
+    e.preventDefault();
+    idleT = 0;
+
+    const factor = Math.exp(-e.deltaY * 0.0015);
+    const next = Math.min(CAMERA_MAX, Math.max(CAMERA_MIN, camera.scale * factor));
+    if (next === camera.scale) return;
+
+    const k = next / camera.scale;
+    camera.x = e.clientX - (e.clientX - camera.x) * k;
+    camera.y = e.clientY - (e.clientY - camera.y) * k;
+    camera.scale = next;
+    clampCamera();
+  }, { passive: false });
 
   let rzTimer = 0;
   window.addEventListener("resize", () => {
