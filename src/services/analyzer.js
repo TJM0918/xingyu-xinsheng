@@ -23,6 +23,7 @@ const EMOTION_PROFILES = Object.freeze({
       "竞赛", "怕", "不敢", "慌", "急", "催", "赶due", "赶作业", "通宵",
       "做不完", "背不完", "刷不完", "崩了", "要炸了", "顶不住", "来不及了",
       "没敢", "挂了一门", "补考", "重修", "赶不上", "卷不过", "怕挂", "悬了",
+      "没考好", "考不好", "没发挥", "考崩", "挂科了", "考不过",
       "开题", "查重", "复试", "面试", "上岸", "名额", "排名", "绩点线",
     ],
   },
@@ -76,6 +77,7 @@ const EMOTION_PROFILES = Object.freeze({
       "困死", "累死", "疲", "乏", "没精神", "起不来", "不想动", "瘫",
       "透支", "连轴转", "满课", "早八", "赶车", "通勤", "搬砖",
       "折腾", "熬", "开会", "一晚上", "硬熬",
+      "不想上课", "不想上班", "上不下去", "学不下去", "提不起劲",
     ],
   },
   麻木: {
@@ -187,6 +189,8 @@ const TOPIC_LEXICON = Object.freeze({
   自我: ["自己", "价值", "存在", "性格", "未来", "意义", "人生", "自我", "认同"],
   校园: ["食堂", "校车", "通勤", "九龙湖", "四牌楼", "丁家桥", "苏州校区", "操场", "早八", "晚课"],
 });
+
+const ANALYZER_VERSION = 2;
 
 const POSITIVE_LABELS = new Set(["喜悦", "期待", "释然", "感激"]);
 const NEGATIVE_LABELS = new Set(["焦虑", "悲伤", "愤怒", "委屈", "孤独", "疲惫", "麻木", "迷茫", "自卑", "羞耻"]);
@@ -442,4 +446,4 @@ function analyzeText(rawText) {
   return result;
 }
 
-module.exports = { analyzeText, detectRisk, EMOTION_PROFILES };
+module.exports = { analyzeText, detectRisk, EMOTION_PROFILES, ANALYZER_VERSION };

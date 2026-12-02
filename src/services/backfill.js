@@ -1,45 +1,38 @@
 "use strict";
 
-const mongoose = require("mongoose");
 const Treehole = require("../models/Treehole");
-const { analyzeText } = require("./analyzer");
+const { analyzeText, ANALYZER_VERSION } = require("./analyzer");
 const config = require("../config");
 
 /**
- * 启动时回填历史树洞的情绪坐标。
+ * 启动时回填/重算历史树洞的情绪坐标。
  *
  * 为什么放在启动里：线上是免费实例，没有 Shell / One-Off Jobs 可跑脚本，
  * 而分析器本身就跑在服务进程里、也拿得到 MONGODB_URI —— 让服务自己补最省事。
  *
+ * 判定依据是「记录上的分析器版本」而不是一次性标记：
+ * 词表或打分公式一改，把 ANALYZER_VERSION +1，下次部署就会自动重算全部记录。
+ *
  * 约束：
- * - 只处理缺少 analysis 的记录，幂等；
- * - 完成后写 migrations 标记，之后的启动直接跳过；
+ * - 只处理版本不一致的记录（含从未分析过的），幂等；
  * - 失败只记日志，绝不阻塞启动（健康检查必须先能过）；
  * - AUTO_BACKFILL=0 可关闭，测试环境自动跳过。
  */
 
-const MIGRATION_ID = "emotion-analysis-v2";
 const BATCH_SIZE = 200;
 
-function migrationsCollection() {
-  return mongoose.connection.collection("migrations");
-}
-
-async function alreadyApplied() {
-  const doc = await migrationsCollection().findOne({ _id: MIGRATION_ID });
-  return Boolean(doc);
-}
-
-async function markApplied(summary) {
-  await migrationsCollection().updateOne(
-    { _id: MIGRATION_ID },
-    { $set: { ...summary, appliedAt: new Date() } },
-    { upsert: true }
-  );
+function staleFilter() {
+  return {
+    $or: [
+      { analysis: { $exists: false } },
+      { "analysis.version": { $ne: ANALYZER_VERSION } },
+    ],
+  };
 }
 
 function toAnalysis(analysis) {
   return {
+    version: ANALYZER_VERSION,
     valence: analysis.valence,
     arousal: analysis.arousal,
     dominant: analysis.dominant,
@@ -52,13 +45,6 @@ async function runEmotionBackfill({ logger = console } = {}) {
   if (config.env === "test") return { skipped: "test-env" };
   if (process.env.AUTO_BACKFILL === "0") return { skipped: "disabled" };
 
-  try {
-    if (await alreadyApplied()) return { skipped: "already-applied" };
-  } catch (error) {
-    logger.warn("[backfill] 读取迁移标记失败，本次跳过：", error.message);
-    return { skipped: "marker-unavailable" };
-  }
-
   let scanned = 0;
   let updated = 0;
   let failed = 0;
@@ -66,7 +52,7 @@ async function runEmotionBackfill({ logger = console } = {}) {
 
   try {
     while (true) {
-      const docs = await Treehole.find({ analysis: { $exists: false } })
+      const docs = await Treehole.find(staleFilter())
         .select("content")
         .sort({ createdAt: 1 })
         .limit(BATCH_SIZE)
@@ -82,7 +68,7 @@ async function runEmotionBackfill({ logger = console } = {}) {
           labels.set(analysis.dominant, (labels.get(analysis.dominant) || 0) + 1);
           operations.push({
             updateOne: {
-              filter: { _id: doc._id, analysis: { $exists: false } },
+              filter: { _id: doc._id, ...staleFilter() },
               update: { $set: { analysis: toAnalysis(analysis) } },
             },
           });
@@ -92,27 +78,29 @@ async function runEmotionBackfill({ logger = console } = {}) {
         }
       }
 
-      if (operations.length) {
-        const result = await Treehole.bulkWrite(operations, { ordered: false });
-        const modified = result.modifiedCount || 0;
-        updated += modified;
-        // 一条都没写进去说明记录被并发改过，避免死循环
-        if (modified === 0) break;
-      }
+      if (!operations.length) break;
+
+      const result = await Treehole.bulkWrite(operations, { ordered: false });
+      const modified = result.modifiedCount || 0;
+      updated += modified;
+      // 一条都没写进去说明记录被并发改过，避免死循环
+      if (modified === 0) break;
 
       if (docs.length < BATCH_SIZE) break;
     }
 
-    await markApplied({ scanned, updated, failed, labels: Object.fromEntries(labels) });
-    logger.info(
-      `[backfill] 情绪坐标回填完成：扫描 ${scanned} 条，写入 ${updated} 条，失败 ${failed} 条`
-    );
-    return { scanned, updated, failed };
+    if (scanned > 0) {
+      logger.info(
+        `[backfill] 情绪坐标 v${ANALYZER_VERSION} 回填完成：扫描 ${scanned} 条，写入 ${updated} 条，失败 ${failed} 条`
+      );
+      logger.info(`[backfill] 分布：${[...labels.entries()].map(([k, v]) => `${k}×${v}`).join("  ")}`);
+    }
+    return { version: ANALYZER_VERSION, scanned, updated, failed };
   } catch (error) {
-    // 不写标记：下次启动会重试，只处理仍缺少 analysis 的记录
+    // 版本号没写进去：下次启动会重试，只处理仍不一致的记录
     logger.error("[backfill] 回填中断：", error.message);
-    return { scanned, updated, failed, error: error.message };
+    return { version: ANALYZER_VERSION, scanned, updated, failed, error: error.message };
   }
 }
 
-module.exports = { runEmotionBackfill, MIGRATION_ID };
+module.exports = { runEmotionBackfill };

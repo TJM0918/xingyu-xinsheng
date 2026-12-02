@@ -18,7 +18,7 @@
 
 const mongoose = require("mongoose");
 const Treehole = require("../src/models/Treehole");
-const { analyzeText } = require("../src/services/analyzer");
+const { analyzeText, ANALYZER_VERSION } = require("../src/services/analyzer");
 const { connectDatabase, disconnectDatabase } = require("../src/config/database");
 const config = require("../src/config");
 
@@ -61,14 +61,19 @@ async function main() {
   }
 
   const filter = {};
-  if (!FORCE_ALL) filter.analysis = { $exists: false };
+  if (!FORCE_ALL) {
+    filter.$or = [
+      { analysis: { $exists: false } },
+      { "analysis.version": { $ne: ANALYZER_VERSION } },
+    ];
+  }
   if (PUBLIC_ONLY) filter.isPublic = true;
 
   console.log("================================================");
   console.log("  星语心声 · 情绪坐标回填");
   console.log(`  目标库  ${config.mongoUri.replace(/\/\/[^@]*@/, "//***@")}`);
   console.log(`  模式    ${APPLY ? "写库" : "预演（不改库）"}`);
-  console.log(`  范围    ${FORCE_ALL ? "全部记录" : "仅缺少 analysis 的记录"}${PUBLIC_ONLY ? " · 只要公开" : ""}${LIMIT ? ` · 上限 ${LIMIT}` : ""}`);
+  console.log(`  范围    ${FORCE_ALL ? "全部记录" : `分析器 v${ANALYZER_VERSION} 之前的结果`}${PUBLIC_ONLY ? " · 只要公开" : ""}${LIMIT ? ` · 上限 ${LIMIT}` : ""}`);
   console.log("================================================");
 
   await connectDatabase();
@@ -121,6 +126,7 @@ async function main() {
         update: {
           $set: {
             analysis: {
+              version: ANALYZER_VERSION,
               valence: analysis.valence,
               arousal: analysis.arousal,
               dominant: analysis.dominant,

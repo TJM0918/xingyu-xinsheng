@@ -5,7 +5,7 @@ const Resonance = require("../models/Resonance");
 const { enforceContent } = require("../services/moderation");
 const { recordModerationEvent } = require("../services/audit");
 const { generateComfort } = require("../services/comfort");
-const { analyzeText } = require("../services/analyzer");
+const { analyzeText, ANALYZER_VERSION } = require("../services/analyzer");
 const { serializeTreehole } = require("../serializers/treehole");
 const { AppError } = require("../utils/errors");
 const { parseDateInput } = require("../utils/date");
@@ -25,6 +25,7 @@ function paginationMeta({ page, limit, total }) {
 function toStoredAnalysis(analysis) {
   if (!analysis) return undefined;
   return {
+    version: ANALYZER_VERSION,
     valence: analysis.valence,
     arousal: analysis.arousal,
     dominant: analysis.dominant,
