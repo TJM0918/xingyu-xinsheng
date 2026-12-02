@@ -6450,6 +6450,9 @@
       const timeout = win.setTimeout(() => controller.abort(), 15000);
       const request = {
         credentials: "same-origin",
+        // 实时星图带 15s 缓存：发布后立刻重拉会拿到旧列表，
+        // 再由 spawnSky() 覆盖本地状态，新星就"消失"了。一律绕过缓存。
+        cache: "no-store",
         ...options,
         signal: controller.signal,
         headers: { ...(options.headers || {}) },

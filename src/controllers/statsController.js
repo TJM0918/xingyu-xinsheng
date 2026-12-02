@@ -339,7 +339,8 @@ async function getRealtimeStats(req, res) {
   const facet = facetRows[0] || {};
   const totals = totalsFromRows(facet.emotions || []);
 
-  res.setHeader("Cache-Control", "public, max-age=15, stale-while-revalidate=30");
+    // 发布后要立刻能看到新星，实时星图不做浏览器缓存。
+  res.setHeader("Cache-Control", "private, no-store");
   res.json({
     ok: true,
     data: {
