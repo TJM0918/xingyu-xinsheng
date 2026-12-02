@@ -6092,22 +6092,16 @@
         <div id="xy-tree-write" class="xy-page-body hidden">
           <form id="xy-tree-form" class="xy-form" autocomplete="off">
             <label>想说的话 <span id="xy-tree-count">0/500</span>
-              <textarea id="xy-tree-content" maxlength="500" rows="6" placeholder="写你此刻最想放下的那一句。"></textarea>
+              <textarea id="xy-tree-content" maxlength="500" rows="6" placeholder="你想分享什么？"></textarea>
             </label>
 
             <label>校区 / 地点
               <select id="xy-location"></select>
             </label>
 
-            <div>
-              <label>发布方式</label>
-              <div class="xy-seg" id="xy-visibility">
-                <button type="button" data-public="false" class="on">私密 · 仅我</button>
-                <button type="button" data-public="true">公开 · 进入天空</button>
-              </div>
-            </div>
+            <label class="xy-check"><input type="checkbox" id="xy-private" /> 私密 · 仅自己可见</label>
 
-            <div id="xy-timing" class="hidden">
+            <div id="xy-timing">
               <label>发布时间</label>
               <div class="xy-seg" id="xy-timing-seg">
                 <button type="button" data-timing="now" class="on">即时发布</button>
@@ -6264,7 +6258,7 @@
       treeContent: $("#xy-tree-content", doc),
       treeCount: $("#xy-tree-count", doc),
       location: $("#xy-location", doc),
-      visibility: $("#xy-visibility", doc),
+      privateCheck: $("#xy-private", doc),
       timing: $("#xy-timing", doc),
       timingSeg: $("#xy-timing-seg", doc),
       scheduleAt: $("#xy-schedule-at", doc),
@@ -6309,7 +6303,7 @@
       mailTab: "inbox",
       meta: null,
       anonymousId: "",
-      isPublic: false,
+      isPublic: true,
       timing: "now",
       feed: { items: [], page: 0, hasMore: false, loading: false },
       mine: [],
@@ -6844,14 +6838,12 @@
 
     function setVisibility(isPublic) {
       state.isPublic = Boolean(isPublic);
-      $$("[data-public]", els.visibility).forEach((button) => {
-        button.classList.toggle("on", String(button.dataset.public) === String(state.isPublic));
-      });
+      if (els.privateCheck) els.privateCheck.checked = !state.isPublic;
       if (!state.isPublic) state.timing = "now";
       els.timing.classList.toggle("hidden", !state.isPublic);
       updateTimingUI();
       els.modeNote.textContent = state.isPublic
-        ? "即时发布后回到天空；定时发布到点才出现。"
+        ? "发布后进入天空，公开可见。"
         : "只有你能看见，不进公开池。";
     }
 
@@ -6879,7 +6871,7 @@
       els.publishAt.value = "";
       els.location.value = "unspecified";
       state.timing = "now";
-      setVisibility(false);
+      setVisibility(true);
       updateTreeCount();
     }
 
@@ -7339,9 +7331,8 @@
       if (button) setTiming(button.dataset.timing);
     });
 
-    els.visibility.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-public]");
-      if (button) setVisibility(button.dataset.public === "true");
+    els.privateCheck.addEventListener("change", () => {
+      setVisibility(!els.privateCheck.checked);
     });
 
     els.treeContent.addEventListener("input", updateTreeCount);
@@ -7431,7 +7422,7 @@
     win.addEventListener("beforeunload", () => win.clearInterval(state.unreadTimer));
 
     fillOptions();
-    setVisibility(false);
+    setVisibility(true);
     updateTreeCount();
     renderFeed("正在读取今晚的天空…");
     renderDistribution();
