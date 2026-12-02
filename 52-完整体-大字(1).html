@@ -2973,7 +2973,7 @@
      2) 情绪星团：一句心事 = 一颗星 + 一圈碎星
      ============================================================ */
   const clusters = [];
-  const MAX_CLUSTERS = 32;
+  const MAX_CLUSTERS = 100;
 
   // 功能层通过这两个入口种星 / 读星。必须在任何星创建之前就存在：
   // 首屏可能一颗种子星都没有（真实数据到达前是空天空）。
@@ -3015,7 +3015,7 @@
     const baseAngle = rng() * TAU;
     const placed = Array.isArray(taken) ? taken : [];
 
-    for (let attempt = 0; attempt < 28; attempt += 1) {
+    for (let attempt = 0; attempt < 48; attempt += 1) {
       const radius = attempt === 0 ? 0 : 30 + attempt * 17;
       const angle = baseAngle + attempt * 2.399963; // 黄金角，均匀铺开
       const x = Math.max(W * 0.08, Math.min(W * 0.92, base.x + Math.cos(angle) * radius));
@@ -6827,6 +6827,9 @@
       }
     }
 
+    // 天空最多渲染多少颗星（与 iframe 内的 MAX_CLUSTERS 同值，但作用域不同，必须各自定义）
+    const SKY_LIMIT = 100;
+
     let skyLoadingTimer = 0;
 
     function showSkyLoading(text) {
@@ -6850,7 +6853,7 @@
       if (firstLoad) showSkyLoading("正在连接夜空…");
 
       try {
-        const payload = await api("/api/stats/realtime?limit=40");
+        const payload = await api("/api/stats/realtime?limit=" + SKY_LIMIT);
         state.realtime = payload.data;
         const stars = payload.data.stars || [];
         spawnSky(stars);
@@ -6875,7 +6878,7 @@
       try {
         if (Array.isArray(win.__allClusters)) win.__allClusters.length = 0;
         const seen = new Set();
-        for (const star of stars.slice(0, 32)) {
+        for (const star of stars.slice(0, SKY_LIMIT)) {
           if (!star || !star.content) continue;
           // 按记录 id 去重：两个人写出一模一样的话，也是两颗星
           const key = star.id || star.content;
@@ -7214,7 +7217,7 @@
         const [daily, weekly, realtime, selfCheck] = await Promise.all([
           api("/api/stats/daily"),
           api("/api/stats/weekly"),
-          api("/api/stats/realtime?limit=40"),
+          api("/api/stats/realtime?limit=100"),
           api("/api/stats/self-check?days=30"),
         ]);
         state.stats = {
