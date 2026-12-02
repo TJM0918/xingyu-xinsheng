@@ -5107,8 +5107,8 @@
 
   var rawSpawn = window.__spawnCluster;
   if (typeof rawSpawn === "function") {
-    window.__spawnCluster = function (txt, v, a) {
-      var c = rawSpawn(txt, v, a);
+    window.__spawnCluster = function (txt, v, a, spawnOpts) {
+      var c = rawSpawn(txt, v, a, spawnOpts);
 
       if (mine && c && Date.now() - mine.at < 32000 && Math.abs(v - mine.v) < 0.24) {
         var els = window.__allClusters;
