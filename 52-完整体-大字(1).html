@@ -5780,6 +5780,44 @@
     /* 天空视图 */
     #xy-view-sky { display: none; position: fixed; inset: 0; z-index: 1100; pointer-events: none; }
     #xy-view-sky.on { display: block; }
+    .xy-sky-loading {
+      position: fixed;
+      left: 50%;
+      top: 44%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .2em;
+      color: rgba(200, 216, 248, 0.66);
+      text-shadow: 0 0 14px rgba(130, 170, 255, 0.35);
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity .45s ease;
+      z-index: 3;
+    }
+    .xy-sky-loading.off { opacity: 0; }
+    .xy-sky-loading-dots { display: inline-flex; gap: 6px; }
+    .xy-sky-loading-dots i {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: xy-sky-dot 1.4s ease-in-out infinite;
+    }
+    .xy-sky-loading-dots i:nth-child(2) { animation-delay: .18s; }
+    .xy-sky-loading-dots i:nth-child(3) { animation-delay: .36s; }
+    @keyframes xy-sky-dot {
+      0%, 100% { opacity: .18; transform: translateY(0); }
+      50% { opacity: .95; transform: translateY(-3px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .xy-sky-loading-dots i { animation: none; opacity: .55; }
+    }
+
     .xy-sky-composer {
       position: absolute; left: 50%; bottom: clamp(24px, 4vh, 44px);
       transform: translateX(-50%);
@@ -6070,7 +6108,7 @@
       .xy-toolbar .xy-quiet { margin-left: 0; }
       .xy-stats-top { grid-template-columns: 1fr 1fr; }
       .xy-stats-top .xy-stat:last-child { grid-column: span 2; }
-      .xy-sky-composer { bottom: 14px; width: calc(100vw - 20px); padding: 10px 11px; }
+    .xy-sky-composer { bottom: 14px; width: calc(100vw - 20px); padding: 10px 11px; }
       .hud { display: none !important; }
       .xy-week-chart { height: 108px; }
     }
@@ -6098,6 +6136,10 @@
       </header>
 
       <section id="xy-view-sky" class="xy-view on" aria-label="天空">
+        <div class="xy-sky-loading" id="xy-sky-loading" aria-live="polite">
+          <span class="xy-sky-loading-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="xy-sky-loading-text" id="xy-sky-loading-text">正在连接夜空…</span>
+        </div>
         <form class="xy-sky-composer" id="xy-sky-form" autocomplete="off">
           <div class="xy-seg xy-sky-visibility" id="xy-sky-visibility" role="group" aria-label="是否公开">
             <button type="button" data-sky-public="true" class="on">公开</button>
@@ -6304,6 +6346,8 @@
       week: $("#xy-week", doc),
       selfcheck: $("#xy-selfcheck", doc),
       starTip: $("#xy-star-tip", doc),
+      skyLoading: $("#xy-sky-loading", doc),
+      skyLoadingText: $("#xy-sky-loading-text", doc),
       modal: $("#xy-modal", doc),
       modalX: $("#xy-modal-x", doc),
       modalBody: $("#xy-modal-body", doc),
@@ -6783,13 +6827,40 @@
       }
     }
 
+    let skyLoadingTimer = 0;
+
+    function showSkyLoading(text) {
+      if (!els.skyLoading) return;
+      if (els.skyLoadingText && text) els.skyLoadingText.textContent = text;
+      els.skyLoading.classList.remove("off");
+      els.skyLoading.setAttribute("aria-hidden", "false");
+    }
+
+    function hideSkyLoading(text) {
+      if (!els.skyLoading) return;
+      if (text && els.skyLoadingText) els.skyLoadingText.textContent = text;
+      els.skyLoading.classList.add("off");
+      els.skyLoading.setAttribute("aria-hidden", "true");
+      win.clearTimeout(skyLoadingTimer);
+    }
+
     async function loadRealtime() {
+      // 只有「一颗星都还没有」的时候才显示加载态，避免发布后刷新时闪一下
+      const firstLoad = !Array.isArray(win.__allClusters) || win.__allClusters.length === 0;
+      if (firstLoad) showSkyLoading("正在连接夜空…");
+
       try {
         const payload = await api("/api/stats/realtime?limit=40");
         state.realtime = payload.data;
-        spawnSky(payload.data.stars || []);
+        const stars = payload.data.stars || [];
+        spawnSky(stars);
+        if (firstLoad) {
+          if (stars.length) hideSkyLoading();
+          else hideSkyLoading("今晚还没有人说话，你可以是第一个。");
+        }
       } catch (error) {
         console.warn("[xy] realtime sky unavailable:", error.message);
+        if (firstLoad) hideSkyLoading("夜空暂时连不上，稍后再试。");
       }
     }
 
