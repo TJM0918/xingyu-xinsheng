@@ -4484,6 +4484,98 @@
     clampCamera();
   }, { passive: false });
 
+  /* ---- 触摸：双指捏合缩放 + 单指拖动平移 ---- */
+  const touchPoints = new Map();
+  let pinchDist = 0;
+  let panLast = null;
+  let touchPanned = false;
+
+  function touchPointOf(t) {
+    return { x: t.clientX, y: t.clientY };
+  }
+
+  function syncTouches(e) {
+    // 每次都用 e.touches 重建，避免某些环境 changedTouches 不完整导致状态残留
+    touchPoints.clear();
+    for (const t of e.touches) touchPoints.set(t.identifier, touchPointOf(t));
+  }
+
+  window.addEventListener("touchstart", (e) => {
+    syncTouches(e);
+    if (touchPoints.size >= 2) {
+      const [a, b] = [...touchPoints.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      panLast = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      touchPanned = true;
+    } else if (touchPoints.size === 1) {
+      panLast = [...touchPoints.values()][0];
+      touchPanned = false;
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchmove", (e) => {
+    syncTouches(e);
+
+    if (touchPoints.size >= 2) {
+      // 双指：捏合缩放（围绕两指中点）+ 一起拖动
+      e.preventDefault();
+      const [a, b] = [...touchPoints.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+
+      const factor = pinchDist ? dist / pinchDist : 1;
+      const next = Math.min(CAMERA_MAX, Math.max(CAMERA_MIN, camera.scale * factor));
+      const k = next / camera.scale;
+      camera.x = mid.x - (mid.x - camera.x) * k;
+      camera.y = mid.y - (mid.y - camera.y) * k;
+      camera.scale = next;
+      if (panLast) {
+        camera.x += mid.x - panLast.x;
+        camera.y += mid.y - panLast.y;
+      }
+      clampCamera();
+
+      pinchDist = dist;
+      panLast = mid;
+      touchPanned = true;
+      return;
+    }
+
+    if (touchPoints.size === 1 && panLast) {
+      // 单指：超过 8px 才算拖动，避免点星星时误触
+      const p = [...touchPoints.values()][0];
+      const dx = p.x - panLast.x;
+      const dy = p.y - panLast.y;
+      if (!touchPanned && Math.hypot(dx, dy) < 8) return;
+
+      e.preventDefault();
+      touchPanned = true;
+      camera.x += dx;
+      camera.y += dy;
+      clampCamera();
+      panLast = p;
+    }
+  }, { passive: false });
+
+  window.addEventListener("touchend", (e) => {
+    syncTouches(e);
+    if (touchPoints.size < 2) pinchDist = 0;
+    if (touchPoints.size === 0) panLast = null;
+  }, { passive: true });
+
+  window.addEventListener("touchcancel", () => {
+    touchPoints.clear();
+    pinchDist = 0;
+    panLast = null;
+  }, { passive: true });
+
+  // 拖动过就不算点击（否则松手会误开弹层）
+  window.addEventListener("click", (e) => {
+    if (!touchPanned) return;
+    touchPanned = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
   let rzTimer = 0;
   window.addEventListener("resize", () => {
     clearTimeout(rzTimer);
