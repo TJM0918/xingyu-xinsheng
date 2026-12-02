@@ -3022,8 +3022,9 @@
     const o = opts || {};
     const v0 = Math.max(-1, Math.min(1, valence));
     const a0 = Math.max(0, Math.min(1, arousal));
-    // 一条心事一颗星。只有完全相同的内容（重复请求 / 重复渲染）才复用已有星。
-    const duplicate = clusters.find((c) => c.text === text);
+    // 一条心事一颗星。只对同一条记录（同一个 id）去重，文本相同也算两颗星。
+    const key = o.key || text;
+    const duplicate = clusters.find((c) => c.key === key);
     if (duplicate) {
       duplicate.flash = Math.max(duplicate.flash, 0.6);
       return duplicate;
@@ -3062,6 +3063,7 @@
 
     const cluster = {
       text: text,
+      key: key,
       valence: v,
       arousal: a,
       idx: idx,
@@ -3088,8 +3090,8 @@
     // 给"环境事件"用：从外面种一颗新的心事上去
     window.__allClusters = clusters;
 
-    window.__spawnCluster = function (txt, v, a) {
-      const c = addCluster(txt, v, a, {});
+    window.__spawnCluster = function (txt, v, a, spawnOpts) {
+      const c = addCluster(txt, v, a, spawnOpts || {});
       c.flash = 1;
       return c;
     };
@@ -6826,10 +6828,18 @@
         if (Array.isArray(win.__allClusters)) win.__allClusters.length = 0;
         const seen = new Set();
         for (const star of stars.slice(0, 32)) {
-          if (!star || !star.content || seen.has(star.content)) continue;
-          seen.add(star.content);
+          if (!star || !star.content) continue;
+          // 按记录 id 去重：两个人写出一模一样的话，也是两颗星
+          const key = star.id || star.content;
+          if (seen.has(key)) continue;
+          seen.add(key);
           attachStar(
-            win.__spawnCluster(star.content, Number(star.valence) || 0, Number(star.arousal) || 0.2),
+            win.__spawnCluster(
+              star.content,
+              Number(star.valence) || 0,
+              Number(star.arousal) || 0.2,
+              { key: key }
+            ),
             star
           );
         }
@@ -6847,7 +6857,8 @@
             win.__spawnCluster(
               item.content,
               Number.isFinite(item.valence) ? item.valence : valenceOf(item.emotion),
-              Number.isFinite(item.arousal) ? item.arousal : (Number(item.intensity) || 5) / 10
+              Number.isFinite(item.arousal) ? item.arousal : (Number(item.intensity) || 5) / 10,
+              { key: item.id || item.content }
             ),
             item
           );
