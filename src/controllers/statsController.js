@@ -380,6 +380,13 @@ async function getRealtimeStats(req, res) {
             ? star.analysis.arousal
             : round((star.intensity || 0) / 10, 2),
         dominantEmotion: star.analysis?.dominant || null,
+        // 细粒度情绪构成，详情面板里用来画占比条
+        emotionScores: Array.isArray(star.analysis?.emotions)
+          ? star.analysis.emotions.slice(0, 3).map((item) => ({
+              label: item.label,
+              score: Math.round((Number(item.score) || 0) * 100) / 100,
+            }))
+          : [],
         publishAt: star.publishAt ? new Date(star.publishAt).toISOString() : null,
         createdAt: star.createdAt ? new Date(star.createdAt).toISOString() : null,
       })),
