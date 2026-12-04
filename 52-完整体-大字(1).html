@@ -2772,6 +2772,9 @@
 
   const STAR_SCALE = 1.3;
 
+  // 自己发的星专用颜色：青绿，落在整条"冷蓝→白→暖橙"色带之外
+  const MINE_COLOR = "rgb(126, 255, 214)";
+
   // 星云按 0.62 倍分辨率渲染再拉伸到全屏：肉眼看不出，性能几乎翻倍
   const NEBULA_SCALE = 0.62;
 
@@ -2949,6 +2952,7 @@
 
   /* ---- 相机：滚轮缩放，围绕指针 ---- */
   const camera = { scale: 1, x: 0, y: 0 };
+  let skyDragging = false;
   window.__camera = camera; // 调试/自动化用
   const CAMERA_MIN = 1;
   const CAMERA_MAX = 4;
@@ -2988,7 +2992,7 @@
     const v = Math.max(-1, Math.min(1, valence));
     const a = Math.max(0, Math.min(1, arousal));
     const rgb = valenceToRgb(v);
-    const color = rgbCss(rgb);
+    const color = o.mine ? MINE_COLOR : rgbCss(rgb);
 
     const coreR = (3.0 + a * 6.0) * STAR_SCALE;
     const spread = 14 + a * 44;
@@ -3030,6 +3034,7 @@
       hover: 0,
       flash: 0,
       seed: !!o.seed,
+      mine: !!o.mine,
     };
 
     clusters.push(cluster);
@@ -4093,7 +4098,9 @@
     hoveredObj = pointer.inside ? objAt(pointer.x, pointer.y) : null;
     if (hoveredObj) hoveredCluster = null;
 
-    canvas.style.cursor = (hoveredObj || hoveredCluster) ? "pointer" : "default";
+    canvas.style.cursor = skyDragging
+      ? "grabbing"
+      : (hoveredObj || hoveredCluster) ? "pointer" : "default";
 
     ctx.globalCompositeOperation = "lighter";
 
@@ -4164,6 +4171,17 @@
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(cx, cy, ringR, 0, TAU);
+        ctx.stroke();
+      }
+
+      // 自己发的那颗：一圈一直在呼吸的环，隔着满屏的星也能一眼认出来
+      if (c.mine) {
+        const beat = 0.5 + 0.5 * Math.sin(t * 1.7 + c.phase);
+        ctx.globalAlpha = (0.30 + 0.26 * beat) * c.grow;
+        ctx.strokeStyle = MINE_COLOR;
+        ctx.lineWidth = 1.3 * sizeK;
+        ctx.beginPath();
+        ctx.arc(cx, cy, (c.coreR * 2.4 + 9) * (1 + beat * 0.10) * sizeK, 0, TAU);
         ctx.stroke();
       }
     }
@@ -4416,6 +4434,53 @@
     camera.scale = next;
     clampCamera();
   }, { passive: false });
+
+  /* ---- 鼠标：按住拖动，平移夜空 ---- */
+  let mouseDragFrom = null;
+  let mousePanned = false;
+
+  window.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.pointerType === "touch") return;
+    const el = e.target;
+    if (el && typeof el.closest === "function" &&
+        el.closest("form, aside.hud, .notice, .spark, #xy-app, #xy-modal")) {
+      return;
+    }
+    mouseDragFrom = { x: e.clientX, y: e.clientY };
+    mousePanned = false;
+    window.__skyPanned = false;
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!mouseDragFrom || e.buttons !== 1) return;
+
+    const dx = e.clientX - mouseDragFrom.x;
+    const dy = e.clientY - mouseDragFrom.y;
+    // 先走 8px 才算拖动，点星星时不会把画面蹭走
+    if (!mousePanned && Math.hypot(dx, dy) < 8) return;
+
+    mousePanned = true;
+    window.__skyPanned = true;   // 松手后的 click 不要再弹心事弹层
+    skyDragging = true;
+    idleT = 0;
+
+    camera.x += dx;
+    camera.y += dy;
+    clampCamera();
+    mouseDragFrom = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
+
+  function endMouseDrag() {
+    mouseDragFrom = null;
+    skyDragging = false;
+  }
+
+  window.addEventListener("pointerup", endMouseDrag);
+  window.addEventListener("pointercancel", endMouseDrag);
+  window.addEventListener("blur", endMouseDrag);
+
+  // 拖动时不要选中页面上的文字
+  document.addEventListener("dragstart", (e) => e.preventDefault());
 
   /* ---- 触摸：双指捏合缩放 + 单指拖动平移 ---- */
   const touchPoints = new Map();
@@ -6703,6 +6768,14 @@
     let hoverStarCluster = null;
 
     doc.addEventListener("pointermove", (event) => {
+      // 正在拖动画面：先把提示收起来，松手后再判定
+      if (win.__skyPanned) {
+        if (hoverStarCluster) {
+          hoverStarCluster = null;
+          hideStarTip();
+        }
+        return;
+      }
       const cluster = starAt(event);
       if (!cluster) {
         if (hoverStarCluster) {
@@ -6720,6 +6793,11 @@
     }, { passive: true });
 
     doc.addEventListener("click", (event) => {
+      // 刚刚是拖动画面，松手这一下不要再弹心事弹层
+      if (win.__skyPanned) {
+        win.__skyPanned = false;
+        return;
+      }
       const cluster = starAt(event);
       if (cluster) openStar(cluster);
     });
@@ -6953,7 +7031,7 @@
               star.content,
               Number(star.valence) || 0,
               Number(star.arousal) || 0.2,
-              { key: key }
+              { key: key, mine: Boolean(star.isMine) }
             ),
             star
           );
@@ -6973,7 +7051,7 @@
               item.content,
               Number.isFinite(item.valence) ? item.valence : valenceOf(item.emotion),
               Number.isFinite(item.arousal) ? item.arousal : (Number(item.intensity) || 5) / 10,
-              { key: item.id || item.content }
+              { key: item.id || item.content, mine: true }
             ),
             item
           );

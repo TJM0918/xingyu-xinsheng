@@ -332,7 +332,7 @@ async function getRealtimeStats(req, res) {
     Treehole.find(match)
       .sort({ publishAt: -1, _id: -1 })
       .limit(limit)
-      .select("content emotion intensity sceneTag publishAt createdAt analysis")
+      .select("content emotion intensity sceneTag publishAt createdAt analysis +anonymousId")
       .lean(),
   ]);
 
@@ -359,6 +359,8 @@ async function getRealtimeStats(req, res) {
         intensity: star.intensity,
         sceneTag: star.sceneTag,
         sceneTagLabel: sceneTagLabel(star.sceneTag),
+        // 前端据此把自己发的那颗单独上色，方便在满天星里找回来
+        isMine: Boolean(req.anonymousId) && star.anonymousId === req.anonymousId,
         valence:
           typeof star.analysis?.valence === "number"
             ? star.analysis.valence
