@@ -6208,41 +6208,34 @@
       padding: 24px 24px 22px; border: 1px solid rgba(150, 180, 235, 0.24); border-radius: 16px;
       background: linear-gradient(160deg, rgba(10, 17, 34, 0.98), rgba(4, 8, 18, 0.96));
       box-shadow: 0 30px 100px rgba(0, 0, 0, 0.6);
+      /* 滚动条出现/消失时不再挤动内容，翻页也不会横向抖一下 */
+      scrollbar-gutter: stable;
     }
     /* 弹层：从星星的位置轻轻长出来，而不是硬切 */
     .xy-modal.on .xy-modal-card {
       animation: xyCardIn .42s cubic-bezier(0.16, 0.84, 0.24, 1) both;
     }
-    .xy-modal.on .xy-star-detail > * {
-      animation: xyRise .46s cubic-bezier(0.16, 0.84, 0.24, 1) both;
+    /* 关闭：卡片缩回去、遮罩淡出，再真正 display:none */
+    .xy-modal.closing { display: flex; animation: xyFadeOut .24s ease both; }
+    .xy-modal.closing .xy-modal-card {
+      animation: xyCardOut .24s cubic-bezier(0.4, 0, 0.55, 1) both;
     }
-    .xy-modal.on .xy-star-detail > *:nth-child(1) { animation-delay: .04s; }
-    .xy-modal.on .xy-star-detail > *:nth-child(2) { animation-delay: .09s; }
-    .xy-modal.on .xy-star-detail > *:nth-child(3) { animation-delay: .14s; }
-    .xy-modal.on .xy-star-detail > *:nth-child(4) { animation-delay: .19s; }
-    .xy-modal.on .xy-star-detail > *:nth-child(5) { animation-delay: .24s; }
 
     @keyframes xyFade {
       from { opacity: 0; }
       to   { opacity: 1; }
     }
+    @keyframes xyFadeOut {
+      from { opacity: 1; }
+      to   { opacity: 0; }
+    }
     @keyframes xyCardIn {
       from { opacity: 0; transform: translateY(14px) scale(0.955); filter: blur(6px); }
       to   { opacity: 1; transform: none; filter: blur(0); }
     }
-    @keyframes xyRise {
-      from { opacity: 0; transform: translateY(10px); }
-      to   { opacity: 1; transform: none; }
-    }
-    /* 换一颗星时，卡片轻轻错开一下，明确"换了内容" */
-    .xy-modal.swap .xy-modal-card {
-      animation: xySwap .34s cubic-bezier(0.22, 0.9, 0.28, 1) both;
-    }
-    /* 翻页时只播卡片那一次横移，别再叠一层上浮 */
-    .xy-modal.swap .xy-star-detail > * { animation: none; }
-    @keyframes xySwap {
-      from { opacity: .25; transform: translateX(var(--swapFrom, 18px)) scale(0.99); }
-      to   { opacity: 1; transform: none; }
+    @keyframes xyCardOut {
+      from { opacity: 1; transform: none; filter: blur(0); }
+      to   { opacity: 0; transform: translateY(10px) scale(0.972); filter: blur(4px); }
     }
     .xy-modal-x {
       position: absolute; top: 10px; right: 12px; width: 30px; height: 30px;
@@ -6299,7 +6292,7 @@
     .xy-star-tip .xy-star-tip-hint { display: block; margin-top: 6px; color: #8fd0ff; font-size: 9.5px; letter-spacing: .1em; }
 
     /* 星星详情 */
-    .xy-star-detail { --tone: #9fc9ff; --tone-soft: rgba(159, 201, 255, 0.14); }
+    .xy-star-detail { --tone: #9fc9ff; --tone-soft: rgba(159, 201, 255, 0.14); min-height: 288px; }
     .xy-star-detail[data-tone="cold"] { --tone: #7f9bff; --tone-soft: rgba(96, 126, 220, 0.16); }
     .xy-star-detail[data-tone="warm"] { --tone: #ffcd8a; --tone-soft: rgba(255, 190, 120, 0.15); }
     .xy-star-detail[data-tone="calm"] { --tone: #cfe0f6; --tone-soft: rgba(200, 220, 245, 0.12); }
@@ -6725,7 +6718,11 @@
       toastTimer = win.setTimeout(() => els.toast.classList.remove("on"), 3400);
     }
 
+    let modalCloseTimer = 0;
+
     function showModal(html) {
+      win.clearTimeout(modalCloseTimer);
+      els.modal.classList.remove("closing");
       els.modalBody.innerHTML = html;
       els.modal.classList.add("on");
       els.modal.setAttribute("aria-hidden", "false");
@@ -6733,9 +6730,16 @@
     }
 
     function closeModal() {
-      els.modal.classList.remove("on");
+      if (!els.modal) return;
       els.modal.setAttribute("aria-hidden", "true");
       state.modalOpen = false;
+      if (!els.modal.classList.contains("on")) return;
+
+      // 先把收起动画放完，再真正隐藏
+      els.modal.classList.remove("on");
+      els.modal.classList.add("closing");
+      win.clearTimeout(modalCloseTimer);
+      modalCloseTimer = win.setTimeout(() => els.modal.classList.remove("closing"), 260);
     }
 
     async function copyText(text) {
@@ -7795,15 +7799,37 @@
         const step = Number(nav.dataset.starNav) || 1;
         const total = starClusters().length;
         if (!total) return;
+
+        // 每条心事长短不同，卡片高度会变。先量旧高度，渲染后再从旧高度补到新高度，
+        // 否则居中布局下整块会瞬间跳一下。
+        const card = els.modal ? els.modal.querySelector(".xy-modal-card") : null;
+        const beforeH = card ? card.getBoundingClientRect().height : 0;
+
         // 首尾相接：走到最后一颗再点下一颗，回到第一颗
         state.starIndex = ((Number(state.starIndex) || 0) + step + total) % total;
-        // 换一颗时轻微横移，明确"翻页了"
-        els.modal.style.setProperty("--swapFrom", step > 0 ? "22px" : "-22px");
-        els.modal.classList.remove("swap");
-        void els.modal.offsetWidth;
-        els.modal.classList.add("swap");
         renderStarModal();
-        win.setTimeout(() => els.modal.classList.remove("swap"), 380);
+
+        // 内容横滑：用 Web Animations 播一次，不靠 class 切换，避免和入场动画互相打架
+        const detail = els.modalBody.querySelector(".xy-star-detail");
+        if (detail && typeof detail.animate === "function") {
+          detail.animate(
+            [
+              { opacity: 0.15, transform: "translateX(" + (step > 0 ? 28 : -28) + "px)" },
+              { opacity: 1, transform: "translateX(0)" },
+            ],
+            { duration: 300, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)" }
+          );
+        }
+
+        if (card) {
+          const afterH = card.getBoundingClientRect().height;
+          if (Math.abs(afterH - beforeH) > 1 && typeof card.animate === "function") {
+            card.animate(
+              [{ height: beforeH + "px" }, { height: afterH + "px" }],
+              { duration: 280, easing: "cubic-bezier(0.22, 0.9, 0.28, 1)" }
+            );
+          }
+        }
       }
     });
 
