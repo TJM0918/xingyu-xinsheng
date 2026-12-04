@@ -2939,35 +2939,36 @@
   }
 
   // 一条心事一颗星：先按 (valence, arousal) 找到一个"情绪区"的锚点，
-  // 再在锚点周围螺旋着找空位，让同一片情绪里的星挨得近但不叠在一起。
+  // 再在锚点周围随机找空位，让同一片情绪里的星挨得近但不叠在一起、也不太规整。
   const placedSpots = [];
-  const GOLDEN = 2.399963229728653;   // 黄金角，螺旋填充的经典步进
   const SKY_PAD = 0.06;               // 画面四周留白比例
 
   function layoutOf(text, valence, arousal, index) {
     const base = posOf(valence, arousal);
     const rng = mulberry32(hashSeed(text) + index * 7919);
-    const seedAngle = rng() * TAU;
 
     const minX = W * SKY_PAD;
     const maxX = W * (1 - SKY_PAD);
     const minY = H * (SKY_PAD + 0.06);
     const maxY = H * (1 - SKY_PAD - 0.02);
+    const REACH = Math.min(W, H) * 0.46;
 
-    const PREFER = 82;                       // 想达到的星间距
-    const REACH = Math.min(W, H) * 0.46;     // 最多离家多远去找空位
-    const ATTEMPTS = 120;
+    // 每颗星自带一个"理想间距"（58~108），所以疏密不均，像真的星野
+    const prefer = 58 + rng() * 50;
 
-    // 沿黄金角螺旋撒候选点：第一个"够远"的就用；
-    // 都不够远时，挑那个离邻居最远的，云团因此会自己往外长。
     let best = null;
     let bestNearest = -1;
 
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const ang = seedAngle + attempt * GOLDEN;
-      const rad = attempt === 0 ? 0 : 16 + REACH * Math.sqrt(attempt / ATTEMPTS);
-      const x = Math.max(minX, Math.min(maxX, base.x + Math.cos(ang) * rad));
-      const y = Math.max(minY, Math.min(maxY, base.y + Math.sin(ang) * rad * 0.84));
+    // 纯随机候选：方向全随机、半径偏向近处，再叠一点抖动。
+    // 比黄金角螺旋自然——螺旋会排出一眼能看出的纹路。
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const ang = rng() * TAU;
+      const rad = 10 + REACH * Math.pow(rng(), 1.7);
+      const jx = (rng() - 0.5) * 24;
+      const jy = (rng() - 0.5) * 20;
+
+      const x = Math.max(minX, Math.min(maxX, base.x + Math.cos(ang) * rad + jx));
+      const y = Math.max(minY, Math.min(maxY, base.y + Math.sin(ang) * rad * 0.86 + jy));
 
       let nearest = Infinity;
       for (let i = 0; i < placedSpots.length; i++) {
@@ -2979,7 +2980,7 @@
       }
       nearest = nearest === Infinity ? 1e9 : Math.sqrt(nearest);
 
-      if (nearest >= PREFER) {
+      if (nearest >= prefer) {
         placedSpots.push({ x: x, y: y });
         return { x: x, y: y };
       }
@@ -6119,6 +6120,33 @@
       position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px;
       background: linear-gradient(90deg, #6fe3ff, #b58cff);
     }
+
+    /* 指标说明：默认收起，只占一行 */
+    .xy-legend {
+      margin: 0 0 14px; border: 1px solid rgba(150, 180, 235, 0.14);
+      border-radius: 10px; background: rgba(255, 255, 255, 0.022);
+    }
+    .xy-legend > summary {
+      list-style: none; cursor: pointer; padding: 10px 13px;
+      color: var(--dim); font-size: 11px; letter-spacing: .06em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .xy-legend > summary::-webkit-details-marker { display: none; }
+    .xy-legend > summary::before {
+      content: "?"; flex: 0 0 auto;
+      width: 15px; height: 15px; line-height: 15px; text-align: center;
+      border-radius: 50%; border: 1px solid rgba(150, 190, 240, 0.35);
+      color: #9cc9ff; font-family: var(--mono); font-size: 9px;
+    }
+    .xy-legend[open] > summary { border-bottom: 1px solid rgba(150, 180, 235, 0.12); }
+    .xy-legend > summary:hover { color: var(--ink); }
+    .xy-legend dl {
+      margin: 0; padding: 12px 14px 14px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 20px;
+    }
+    .xy-legend dl > div { display: grid; gap: 3px; }
+    .xy-legend dt { color: #cfe1ff; font-size: 11.5px; letter-spacing: .06em; }
+    .xy-legend dd { margin: 0; color: var(--faint); font-size: 11px; line-height: 1.85; }
     .xy-tree-card > p { margin: 11px 0 12px; color: #dce7f8; font-size: 13px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
     .xy-tree-foot { display: flex; align-items: center; gap: 10px; font-size: 9px; color: var(--faint); }
     .xy-tree-foot .xy-time { margin-left: auto; font-family: var(--mono); letter-spacing: .03em; }
@@ -6424,6 +6452,18 @@
             </select>
             <button type="button" id="xy-feed-refresh" class="xy-quiet">刷新</button>
           </div>
+
+          <details class="xy-legend" id="xy-legend">
+            <summary>这些指标是什么意思？</summary>
+            <dl>
+              <div><dt>情绪</dt><dd>这句话里最主要的感受，比如焦虑、疲惫、释然。</dd></div>
+              <div><dt>强度</dt><dd>情绪有多重，1 最轻、10 最重。星越亮，强度越高。</dd></div>
+              <div><dt>愉快度</dt><dd>-1 到 +1。负数偏低落，正数偏明亮；星的颜色由它决定，越冷越低落。</dd></div>
+              <div><dt>唤醒度</dt><dd>0 到 1。越高越激动、越坐不住，越低越平静；星的高低位置由它决定。</dd></div>
+              <div><dt>场景</dt><dd>这条心事发生在什么处境，比如宿舍关系、期末机考。</dd></div>
+            </dl>
+          </details>
+
           <div id="xy-feed-list" class="xy-list"><div class="xy-empty">正在读取公开池…</div></div>
           <button type="button" id="xy-feed-more" class="xy-link hidden" style="margin-top:14px;">加载更多</button>
         </div>
