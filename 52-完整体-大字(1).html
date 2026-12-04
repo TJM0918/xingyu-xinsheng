@@ -2917,16 +2917,6 @@
     return c;
   };
 
-  // 冷 → 暖，沿一条弧排开（给坐标轴标签用）
-  function arcPos(valence) {
-    const v = Math.max(-1, Math.min(1, valence));
-    const u = (v + 1) / 2;
-    return {
-      x: W * (0.14 + u * 0.70),
-      y: H * (0.52 + Math.sin(u * Math.PI * 1.15 - 0.35) * 0.15),
-    };
-  }
-
   // 二维落点：横轴是愉快度，纵轴是唤醒度（越激动越靠上）。
   // 一句话 = 一个坐标，不再按 valence 三档挤成三个点。
   function posOf(valence, arousal) {
@@ -4363,32 +4353,6 @@
 
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-
-    // ---- 光谱刻度：让人一眼看懂这条弧是什么 ----
-    {
-      const left = arcPos(-1);
-      const right = arcPos(1);
-      const aInv = 1 / camera.scale;
-
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 1;
-
-      ctx.strokeStyle = "rgba(150,175,215,0.26)";
-      ctx.lineWidth = 1 * aInv;
-      ctx.beginPath();
-      ctx.moveTo(left.x - 16 * aInv, left.y + 24 * aInv);
-      ctx.lineTo(left.x + 16 * aInv, left.y + 24 * aInv);
-      ctx.moveTo(right.x - 16 * aInv, right.y + 24 * aInv);
-      ctx.lineTo(right.x + 16 * aInv, right.y + 24 * aInv);
-      ctx.stroke();
-
-      ctx.font = '400 ' + (11 * aInv) + 'px ui-monospace, "SF Mono", Consolas, monospace';
-      ctx.fillStyle = "rgba(158,178,214,0.55)";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.fillText("更低落", left.x, left.y + 32 * aInv);
-      ctx.fillText("更明亮", right.x, right.y + 32 * aInv);
-    }
 
     // 每 2 秒刷新一次"今晚的天空"
     if (!window.__skyAt || t > window.__skyAt) {
@@ -6238,12 +6202,47 @@
       background: rgba(1, 3, 9, 0.72); backdrop-filter: blur(12px);
       pointer-events: auto;
     }
-    .xy-modal.on { display: flex; }
+    .xy-modal.on { display: flex; animation: xyFade .28s ease both; }
     .xy-modal-card {
       position: relative; width: min(620px, 94vw); max-height: min(76vh, 720px); overflow: auto;
       padding: 24px 24px 22px; border: 1px solid rgba(150, 180, 235, 0.24); border-radius: 16px;
       background: linear-gradient(160deg, rgba(10, 17, 34, 0.98), rgba(4, 8, 18, 0.96));
       box-shadow: 0 30px 100px rgba(0, 0, 0, 0.6);
+    }
+    /* 弹层：从星星的位置轻轻长出来，而不是硬切 */
+    .xy-modal.on .xy-modal-card {
+      animation: xyCardIn .42s cubic-bezier(0.16, 0.84, 0.24, 1) both;
+    }
+    .xy-modal.on .xy-star-detail > * {
+      animation: xyRise .46s cubic-bezier(0.16, 0.84, 0.24, 1) both;
+    }
+    .xy-modal.on .xy-star-detail > *:nth-child(1) { animation-delay: .04s; }
+    .xy-modal.on .xy-star-detail > *:nth-child(2) { animation-delay: .09s; }
+    .xy-modal.on .xy-star-detail > *:nth-child(3) { animation-delay: .14s; }
+    .xy-modal.on .xy-star-detail > *:nth-child(4) { animation-delay: .19s; }
+    .xy-modal.on .xy-star-detail > *:nth-child(5) { animation-delay: .24s; }
+
+    @keyframes xyFade {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes xyCardIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.955); filter: blur(6px); }
+      to   { opacity: 1; transform: none; filter: blur(0); }
+    }
+    @keyframes xyRise {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: none; }
+    }
+    /* 换一颗星时，卡片轻轻错开一下，明确"换了内容" */
+    .xy-modal.swap .xy-modal-card {
+      animation: xySwap .34s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+    }
+    /* 翻页时只播卡片那一次横移，别再叠一层上浮 */
+    .xy-modal.swap .xy-star-detail > * { animation: none; }
+    @keyframes xySwap {
+      from { opacity: .25; transform: translateX(var(--swapFrom, 18px)) scale(0.99); }
+      to   { opacity: 1; transform: none; }
     }
     .xy-modal-x {
       position: absolute; top: 10px; right: 12px; width: 30px; height: 30px;
@@ -6944,9 +6943,9 @@
 
         (list.length > 1
           ? '<div class="xy-star-nav">' +
-            '<button type="button" class="xy-quiet" data-star-nav="-1"' + (index === 0 ? " disabled" : "") + ">‹ 上一颗</button>" +
+            '<button type="button" class="xy-quiet" data-star-nav="-1">‹ 上一颗</button>' +
             "<span>" + (index + 1) + " / " + list.length + "</span>" +
-            '<button type="button" class="xy-quiet" data-star-nav="1"' + (index === list.length - 1 ? " disabled" : "") + ">下一颗 ›</button>" +
+            '<button type="button" class="xy-quiet" data-star-nav="1">下一颗 ›</button>' +
             "</div>"
           : "") +
         "</div>"
@@ -7793,8 +7792,18 @@
 
       const nav = event.target.closest("[data-star-nav]");
       if (nav) {
-        state.starIndex = (Number(state.starIndex) || 0) + Number(nav.dataset.starNav);
+        const step = Number(nav.dataset.starNav) || 1;
+        const total = starClusters().length;
+        if (!total) return;
+        // 首尾相接：走到最后一颗再点下一颗，回到第一颗
+        state.starIndex = ((Number(state.starIndex) || 0) + step + total) % total;
+        // 换一颗时轻微横移，明确"翻页了"
+        els.modal.style.setProperty("--swapFrom", step > 0 ? "22px" : "-22px");
+        els.modal.classList.remove("swap");
+        void els.modal.offsetWidth;
+        els.modal.classList.add("swap");
         renderStarModal();
+        win.setTimeout(() => els.modal.classList.remove("swap"), 380);
       }
     });
 
