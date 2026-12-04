@@ -7031,7 +7031,7 @@
               star.content,
               Number(star.valence) || 0,
               Number(star.arousal) || 0.2,
-              { key: key, mine: Boolean(star.isMine) }
+              { key: key, mine: Boolean(star.isLatestMine) }
             ),
             star
           );

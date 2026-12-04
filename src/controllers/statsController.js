@@ -339,6 +339,14 @@ async function getRealtimeStats(req, res) {
   const facet = facetRows[0] || {};
   const totals = totalsFromRows(facet.emotions || []);
 
+  // stars 已按 publishAt 倒序，第一条属于自己的就是"上一条我发的"。
+  // 只有这一颗会高亮，免得满屏都是我自己的颜色。
+  let myLatestStarId = null;
+  if (req.anonymousId) {
+    const mine = stars.find((star) => star.anonymousId === req.anonymousId);
+    if (mine) myLatestStarId = String(mine._id);
+  }
+
     // 发布后要立刻能看到新星，实时星图不做浏览器缓存。
   res.setHeader("Cache-Control", "private, no-store");
   res.json({
@@ -361,6 +369,8 @@ async function getRealtimeStats(req, res) {
         sceneTagLabel: sceneTagLabel(star.sceneTag),
         // 前端据此把自己发的那颗单独上色，方便在满天星里找回来
         isMine: Boolean(req.anonymousId) && star.anonymousId === req.anonymousId,
+        // 只有"上一条我发的"为真：高亮只落在最新那颗上
+        isLatestMine: myLatestStarId !== null && String(star._id) === myLatestStarId,
         valence:
           typeof star.analysis?.valence === "number"
             ? star.analysis.valence
