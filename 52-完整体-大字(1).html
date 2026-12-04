@@ -1459,73 +1459,6 @@
     );
   }
 
-  /* 玻璃与框交接处的内阴影，做出"嵌进去"的深度 */
-  .glass-edge {
-    position: fixed;
-    inset: var(--bezel);
-    z-index: 3;
-    pointer-events: none;
-    border-radius: calc(var(--radius) - var(--bezel));
-    box-shadow:
-      inset 0 0 70px rgba(0, 0, 0, 0.55),
-      inset 0 0 0 1px rgba(160, 190, 245, 0.13),
-      inset 0 0 18px rgba(10, 20, 45, 0.5);
-  }
-
-  /* ---------------- 舷窗金属包边 ---------------- */
-  .bezel {
-    position: fixed;
-    inset: 0;
-    z-index: 4;
-    padding: var(--bezel);
-    border-radius: var(--radius);
-    pointer-events: none;
-    background:
-      radial-gradient(130% 120% at 16% -10%, rgba(255, 255, 255, 0.26), transparent 52%),
-      radial-gradient(120% 120% at 88% 116%, rgba(0, 0, 0, 0.55), transparent 55%),
-      conic-gradient(
-        from 200deg,
-        #4b5265, #22262f 22%, #5b6376 42%, #1b1e26 58%,
-        #545c6e 74%, #21242d 88%, #4b5265
-      );
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-  }
-
-  /* 包边的内外棱线 */
-  .bezel::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    border: 1px solid rgba(190, 212, 255, 0.16);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55) inset;
-  }
-
-  /* 四角铆钉 */
-  .bolt {
-    position: fixed;
-    z-index: 5;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 34% 28%, #8c95a9 0%, #3a404d 48%, #14171d 100%);
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.6),
-      inset 0 1px 1px rgba(255, 255, 255, 0.38);
-    pointer-events: none;
-  }
-  .bolt.tl { left: 28px; top: 28px; }
-  .bolt.tr { right: 28px; top: 28px; }
-  .bolt.bl { left: 28px; bottom: 28px; }
-  .bolt.br { right: 28px; bottom: 28px; }
-
   /* 颗粒 */
   .grain {
     position: fixed;
@@ -2080,7 +2013,6 @@
     }
     .hud-summary { display: none; }
     .chips { display: none; }
-    .bolt { display: none; }
   }
 
   /* ===== 融合层 ===== */
@@ -2572,9 +2504,6 @@
   <canvas id="space"></canvas>
   <div class="glass"></div>
   <div class="vignette"></div>
-  <div class="glass-edge"></div>
-  <div class="bezel"></div>
-  <i class="bolt tl"></i><i class="bolt tr"></i><i class="bolt bl"></i><i class="bolt br"></i>
   <div class="grain"></div>
 
   <!-- 左下角情绪控制台 -->
@@ -5954,13 +5883,13 @@
     }
 
     .xy-sky-composer {
-      position: absolute; left: 50%; bottom: clamp(24px, 4vh, 44px);
+      position: absolute; left: 50%; bottom: clamp(20px, 3.4vh, 36px);
       transform: translateX(-50%);
-      width: min(660px, calc(100vw - 32px));
-      display: grid; gap: 8px;
-      padding: 12px 14px 12px;
+      width: min(920px, calc(100vw - 40px));
+      display: grid; gap: 6px;
+      padding: 9px 13px 9px;
       border: 1px solid rgba(150, 185, 240, 0.26);
-      border-radius: 18px;
+      border-radius: 16px;
       background: linear-gradient(180deg, rgba(9, 14, 28, 0.86), rgba(5, 9, 20, 0.80));
       box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(220, 235, 255, 0.06);
       backdrop-filter: blur(18px);
@@ -5976,8 +5905,8 @@
       width: 100%; resize: none;
       border: 0; outline: 0; background: transparent;
       color: var(--ink); font: inherit;
-      font-size: 13px; line-height: 1.8; letter-spacing: .01em;
-      padding: 2px 2px 0;
+      font-size: 13px; line-height: 1.6; letter-spacing: .01em;
+      padding: 0 2px;
     }
     .xy-sky-composer textarea::placeholder { color: var(--faint); }
     .xy-sky-bar { display: flex; align-items: center; gap: 12px; }
@@ -5985,7 +5914,7 @@
       font-family: var(--mono); font-size: 8.5px;
       letter-spacing: .14em; color: var(--faint);
     }
-    .xy-sky-bar .xy-primary { margin-left: auto; padding: 8px 20px; font-size: 12px; }
+    .xy-sky-bar .xy-primary { margin-left: auto; padding: 6px 18px; font-size: 12px; }
 
     /* 页面面板 */
     .xy-page {
@@ -6243,7 +6172,7 @@
       .xy-toolbar .xy-quiet { margin-left: 0; }
       .xy-stats-top { grid-template-columns: 1fr 1fr; }
       .xy-stats-top .xy-stat:last-child { grid-column: span 2; }
-    .xy-sky-composer { bottom: 14px; width: calc(100vw - 20px); padding: 10px 11px; }
+      .xy-sky-composer { bottom: 12px; width: calc(100vw - 18px); padding: 8px 10px; }
       .hud { display: none !important; }
       .xy-week-chart { height: 108px; }
     }
@@ -6280,7 +6209,7 @@
             <button type="button" data-sky-public="true" class="on">公开</button>
             <button type="button" data-sky-public="false">私密</button>
           </div>
-          <textarea id="xy-sky-input" maxlength="500" rows="2" placeholder="你想分享什么？" aria-label="你想分享什么"></textarea>
+          <textarea id="xy-sky-input" maxlength="500" rows="1" placeholder="你想分享什么？" aria-label="你想分享什么"></textarea>
           <div class="xy-sky-bar">
             <span class="xy-sky-count" id="xy-sky-count">0/500</span>
             <button type="submit" class="xy-primary" id="xy-sky-send">发送</button>
