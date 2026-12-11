@@ -2917,30 +2917,45 @@
     return c;
   };
 
+  // 星空世界比视口略大一点：1× 时四向各有 6% 的拖动余量，
+  // 一进来就能小幅拖动，又不至于一眼望不到边。
+  const WORLD_GROW = 1.12;
+  let WW = 0;      // 世界宽
+  let WH = 0;      // 世界高
+  let OFFX = 0;    // 世界坐标 → 视口坐标的居中偏移
+  let OFFY = 0;
+
+  // 底部输入框、顶部导航占掉的屏幕高度（世界坐标里同样要避开）
+  const SKY_TOP_SAFE = 104;
+  const SKY_BOTTOM_SAFE = 200;
+
   // 二维落点：横轴是愉快度，纵轴是唤醒度（越激动越靠上）。
   // 一句话 = 一个坐标，不再按 valence 三档挤成三个点。
   function posOf(valence, arousal) {
     const u = (Math.max(-1, Math.min(1, valence)) + 1) / 2;
     const a = Math.max(0, Math.min(1, arousal));
+    const top = OFFY + SKY_TOP_SAFE;
+    const bottom = OFFY + H - SKY_BOTTOM_SAFE;
     return {
-      x: W * (0.13 + u * 0.74),
-      y: H * (0.76 - a * 0.50),
+      x: OFFX + W * (0.12 + u * 0.76),
+      y: bottom - (bottom - top) * a,
     };
   }
 
   // 一条心事一颗星：先按 (valence, arousal) 找到一个"情绪区"的锚点，
   // 再在锚点周围随机找空位，让同一片情绪里的星挨得近但不叠在一起、也不太规整。
   const placedSpots = [];
-  const SKY_PAD = 0.06;               // 画面四周留白比例
+  const SKY_PAD = 0.04;               // 世界四周留白比例
 
   function layoutOf(text, valence, arousal, index) {
     const base = posOf(valence, arousal);
     const rng = mulberry32(hashSeed(text) + index * 7919);
 
-    const minX = W * SKY_PAD;
-    const maxX = W * (1 - SKY_PAD);
-    const minY = H * (SKY_PAD + 0.06);
-    const maxY = H * (1 - SKY_PAD - 0.02);
+    const minX = WW * SKY_PAD;
+    const maxX = WW * (1 - SKY_PAD);
+    // 上下留出顶栏与输入框的位置，星星不会跑到它们后面
+    const minY = OFFY + SKY_TOP_SAFE * 0.9;
+    const maxY = OFFY + H - SKY_BOTTOM_SAFE;
     const REACH = Math.min(W, H) * 0.46;
 
     // 每颗星自带一个"理想间距"（58~108），所以疏密不均，像真的星野
@@ -2993,10 +3008,18 @@
   const CAMERA_MAX = 4;
 
   function clampCamera() {
-    const vw = W * camera.scale;
-    const vh = H * camera.scale;
+    // 世界比视口大，1× 时四向各有一点点拖动余量
+    const vw = WW * camera.scale;
+    const vh = WH * camera.scale;
     camera.x = vw <= W ? (W - vw) / 2 : Math.min(0, Math.max(W - vw, camera.x));
     camera.y = vh <= H ? (H - vh) / 2 : Math.min(0, Math.max(H - vh, camera.y));
+  }
+
+  // 相机回到"居中"，也就是刚打开时的样子
+  function resetCamera() {
+    camera.scale = CAMERA_MIN;
+    camera.x = (W - WW * camera.scale) / 2;
+    camera.y = (H - WH * camera.scale) / 2;
   }
 
   function screenToWorld(px, py) {
@@ -3742,6 +3765,12 @@
     W = window.innerWidth;
     H = window.innerHeight;
 
+    // 世界比视口大一圈，1× 时才有拖动余地
+    WW = W * WORLD_GROW;
+    WH = H * WORLD_GROW;
+    OFFX = (WW - W) / 2;
+    OFFY = (WH - H) / 2;
+
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     canvas.style.width = W + "px";
@@ -3763,11 +3792,18 @@
     buildPlanet();
     buildAsteroids();
     buildEarth();
+
+    // 世界尺寸变了，相机重新居中（缩放保留用户当前档位）
+    if (camera.scale <= CAMERA_MIN + 0.001) resetCamera();
+    else clampCamera();
+
     rebuildLayout();
   }
 
   // 窗口变了，情绪星和小东西要重新摆
   function rebuildLayout() {
+    // 重新排之前先清空已占位置，否则窗口变化后会越排越挤
+    placedSpots.length = 0;
     for (const c of clusters) {
       const p = layoutOf(c.text, c.valence, c.arousal, c.idx);
       c.x = p.x;
@@ -4031,33 +4067,36 @@
     drawShooting();
 
     // ---- 情绪氛围 ----
+    // 世界比视口大，这里统一按世界矩形铺满，否则边缘会露出没画到的细条
     const av = Math.abs(mood.valence);
+    const wcx = WW / 2;
+    const wcy = WH / 2;
     if (mood.valence < -0.06 && av > 0.02) {
       ctx.globalCompositeOperation = "source-over";
       const dim = av * 0.2;
       ctx.fillStyle = "rgba(3,6,16," + dim + ")";
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-OFFX, -OFFY, WW, WH);
 
-      const cool = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
+      const cool = ctx.createRadialGradient(wcx, wcy, 0, wcx, wcy, Math.max(WW, WH) * 0.75);
       cool.addColorStop(0, "rgba(30,52,130," + (0.05 * av) + ")");
       cool.addColorStop(1, "rgba(10,20,60,0)");
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = cool;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-OFFX, -OFFY, WW, WH);
     } else if (mood.valence > 0.06) {
-      const warm = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
+      const warm = ctx.createRadialGradient(wcx, wcy, 0, wcx, wcy, Math.max(WW, WH) * 0.7);
       warm.addColorStop(0, "rgba(255,196,120," + (0.05 * av + mood.arousal * 0.018) + ")");
       warm.addColorStop(0.5, "rgba(255,180,100," + (0.016 * av) + ")");
       warm.addColorStop(1, "rgba(255,180,100,0)");
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = warm;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-OFFX, -OFFY, WW, WH);
     }
 
     // ---- 舱内灯光映在玻璃上（左下角，HUD 那个位置） ----
     {
-      const rx = W * 0.15;
-      const ry = H * 0.86;
+      const rx = OFFX + W * 0.15;
+      const ry = OFFY + H * 0.86;
       const rr = Math.max(W, H) * 0.46;
       const warm = 0.040 + mood.arousal * 0.022 + Math.sin(breathClock * 0.5) * 0.006;
 
@@ -4068,14 +4107,15 @@
       rg.addColorStop(0.72, "rgba(255,178,112," + (warm * 0.12).toFixed(3) + ")");
       rg.addColorStop(1, "rgba(255,175,110,0)");
       ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-OFFX, -OFFY, WW, WH);
 
       // 沿底边再铺一层极淡的横向光，像面板的光往上溢
-      const lg = ctx.createLinearGradient(0, H, 0, H * 0.62);
+      const bottom = OFFY + H;
+      const lg = ctx.createLinearGradient(0, bottom, 0, bottom - H * 0.38);
       lg.addColorStop(0, "rgba(255,200,148," + (warm * 0.55).toFixed(3) + ")");
       lg.addColorStop(1, "rgba(255,190,130,0)");
       ctx.fillStyle = lg;
-      ctx.fillRect(0, H * 0.62, W, H * 0.38);
+      ctx.fillRect(-OFFX, bottom - H * 0.38, WW, H * 0.38);
     }
 
     // ---- 「此刻也有人」：两个陌生人之间的临时连线 ----
