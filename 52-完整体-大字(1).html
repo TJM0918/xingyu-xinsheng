@@ -6401,6 +6401,8 @@
 
     .xy-star-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
     .xy-star-nav span { color: var(--faint); font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; }
+    .xy-star-actions { display: flex; margin-top: 16px; }
+    .xy-resonate-lg { min-height: 38px; padding: 0 18px; font-size: 12.5px; }
 
     /* 隐藏原有演示控件，保留星空、HUD 与光效 */
     .composer, .found-chip, #moodBtn, #skyline, .quiet-acts, #verdict, #memory, #sayline { display: none !important; }
@@ -6491,6 +6493,7 @@
       .xy-star-bar { grid-template-columns: 4em 1fr 2.6em; }
       .xy-star-bar span { font-size: 11.5px; }
       .xy-star-nav button { min-height: 40px; padding: 0 14px; font-size: 12px; }
+      .xy-resonate-lg { min-height: 44px; padding: 0 20px; font-size: 13px; }
     }
     @media (prefers-reduced-motion: reduce) {
       #xy-app *, #xy-app *::before, #xy-app *::after { transition: none !important; animation: none !important; }
@@ -7054,6 +7057,15 @@
         "愉快 " + (valence >= 0 ? "+" : "") + valence.toFixed(2) + " · 唤醒 " + arousal.toFixed(2) +
         "</em></div>" + scoreBars + "</div>" +
 
+        (post.id
+          ? '<div class="xy-star-actions">' +
+            '<button type="button" class="xy-resonate xy-resonate-lg' + (post.resonated ? " on" : "") + '"' +
+            ' data-resonate="' + escapeHtml(post.id) + '"' +
+            (post.isMine ? ' disabled title="这是你自己的树洞"' : "") + ">◇ 同感 <b>" +
+            (Number(post.resonanceCount) || 0) + "</b></button>" +
+            "</div>"
+          : "") +
+
         (list.length > 1
           ? '<div class="xy-star-nav">' +
             '<button type="button" class="xy-quiet" data-star-nav="-1">‹ 上一颗</button>' +
@@ -7218,7 +7230,7 @@
         ${comfort}
         <div class="xy-tree-foot">
           <span>${mine ? "匿名树洞" : "同校匿名"}</span>
-          <button type="button" class="xy-resonate ${item.resonated ? "on" : ""}" data-resonate="${escapeHtml(item.id)}" ${mineFlag ? "disabled title=\"这是你自己的树洞\"" : ""}>◇ 我也有同感 <b>${Number(item.resonanceCount) || 0}</b></button>
+          <button type="button" class="xy-resonate ${item.resonated ? "on" : ""}" data-resonate="${escapeHtml(item.id)}" ${mineFlag ? "disabled title=\"这是你自己的树洞\"" : ""}>◇ 同感 <b>${Number(item.resonanceCount) || 0}</b></button>
           ${mine ? `<button type="button" class="xy-link xy-danger" data-delete-tree="${escapeHtml(item.id)}">删除</button>` : ""}
         </div>
       </article>`;
@@ -7276,15 +7288,32 @@
         const payload = await api(`/api/treeholes/${encodeURIComponent(id)}/resonate`, {
           method: "POST",
         });
-        const update = (item) => {
-          if (item.id === id) {
-            item.resonated = Boolean(payload.data.resonated);
-            item.resonanceCount = Number(payload.data.resonanceCount) || 0;
+        const resonated = Boolean(payload.data.resonated);
+        const count = Number(payload.data.resonanceCount) || 0;
+
+        const sync = (item) => {
+          if (item && item.id === id) {
+            item.resonated = resonated;
+            item.resonanceCount = count;
           }
         };
-        state.feed.items.forEach(update);
+        state.feed.items.forEach(sync);
+        state.mine.forEach(sync);
+        // 星空的星星背后也挂着同一份数据，一起同步
+        (Array.isArray(win.__allClusters) ? win.__allClusters : []).forEach((cluster) => {
+          (Array.isArray(cluster.posts) ? cluster.posts : []).forEach(sync);
+        });
+
         renderFeed();
-        toast(payload.data.resonated ? "已留下共鸣。" : "已收回共鸣。");
+
+        // 详情面板开着时就地更新按钮，别整块重绘闪一下
+        Array.from(els.modalBody.querySelectorAll("[data-resonate]")).forEach((button) => {
+          if (button.dataset.resonate !== id) return;
+          button.classList.toggle("on", resonated);
+          button.innerHTML = "◇ 同感 <b>" + count + "</b>";
+        });
+
+        toast(resonated ? "已留下同感。" : "已收回同感。");
       } catch (error) {
         showError(error);
       }
@@ -7902,6 +7931,13 @@
       if (rotate) rotateIdentity();
       const remove = event.target.closest("[data-delete-letter]");
       if (remove) deleteLetter(remove.dataset.deleteLetter);
+
+      // 星星详情里的「同感」
+      const resonate = event.target.closest("[data-resonate]");
+      if (resonate && !resonate.disabled) {
+        event.preventDefault();
+        toggleResonate(resonate.dataset.resonate);
+      }
 
       const nav = event.target.closest("[data-star-nav]");
       if (nav) {

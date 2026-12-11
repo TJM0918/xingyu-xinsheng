@@ -1,6 +1,7 @@
 "use strict";
 
 const Treehole = require("../models/Treehole");
+const Resonance = require("../models/Resonance");
 const config = require("../config");
 const { EMOTIONS, sceneTagLabel } = require("../constants");
 const {
@@ -332,9 +333,24 @@ async function getRealtimeStats(req, res) {
     Treehole.find(match)
       .sort({ publishAt: -1, _id: -1 })
       .limit(limit)
-      .select("content emotion intensity sceneTag publishAt createdAt analysis +anonymousId")
+      .select("content emotion intensity sceneTag publishAt createdAt analysis resonanceCount +anonymousId")
       .lean(),
   ]);
+
+  // 自己和这几颗星之间有没有"同感"，详情面板要用
+  const starIds = stars.map((star) => star._id);
+  const resonatedIds = req.anonymousId && starIds.length
+    ? new Set(
+        (
+          await Resonance.find({
+            anonymousId: req.anonymousId,
+            treeholeId: { $in: starIds },
+          })
+            .select("treeholeId")
+            .lean()
+        ).map((row) => String(row.treeholeId))
+      )
+    : new Set();
 
   const facet = facetRows[0] || {};
   const totals = totalsFromRows(facet.emotions || []);
@@ -380,6 +396,8 @@ async function getRealtimeStats(req, res) {
             ? star.analysis.arousal
             : round((star.intensity || 0) / 10, 2),
         dominantEmotion: star.analysis?.dominant || null,
+        resonanceCount: Number(star.resonanceCount) || 0,
+        resonated: resonatedIds.has(String(star._id)),
         // 细粒度情绪构成，详情面板里用来画占比条
         emotionScores: Array.isArray(star.analysis?.emotions)
           ? star.analysis.emotions.slice(0, 3).map((item) => ({
