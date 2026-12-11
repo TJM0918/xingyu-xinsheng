@@ -255,8 +255,8 @@
   @media (max-width: 720px) {
     .hero-title { font-size: clamp(26px, 7vw, 34px); }
     .hero-form-bar { padding: 8px 10px 10px 16px; gap: 10px; }
-    .hero-enter { padding: 11px 18px 11px 20px; font-size: 12px; }
-    .top-about { padding: 6px 12px; font-size: 10px; }
+    .hero-enter { min-height: 44px; padding: 11px 20px; font-size: 13px; }
+    .top-about { min-height: 40px; padding: 6px 13px; font-size: 11px; }
   }
 
   /* ---------- 关于（首屏介绍搬进这里） ---------- */
@@ -3005,7 +3005,8 @@
   let skyDragging = false;
   window.__camera = camera; // 调试/自动化用
   const CAMERA_HOME = 1;      // 刚打开时的档位
-  const CAMERA_MIN = 0.62;    // 还能再缩小一点，看清整片星野
+  // 手机屏幕小，缩太远星星会变成小点，下限收高一些
+  let cameraMin = 0.62;
   const CAMERA_MAX = 4;
 
   function clampCamera() {
@@ -3772,6 +3773,7 @@
     WH = H * WORLD_GROW;
     OFFX = (WW - W) / 2;
     OFFY = (WH - H) / 2;
+    cameraMin = W < 640 ? 0.82 : 0.62;
 
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -4484,7 +4486,7 @@
     idleT = 0;
 
     const factor = Math.exp(-e.deltaY * 0.0015);
-    const next = Math.min(CAMERA_MAX, Math.max(CAMERA_MIN, camera.scale * factor));
+    const next = Math.min(CAMERA_MAX, Math.max(cameraMin, camera.scale * factor));
     if (next === camera.scale) return;
 
     const k = next / camera.scale;
@@ -4581,7 +4583,7 @@
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 
       const factor = pinchDist ? dist / pinchDist : 1;
-      const next = Math.min(CAMERA_MAX, Math.max(CAMERA_MIN, camera.scale * factor));
+      const next = Math.min(CAMERA_MAX, Math.max(cameraMin, camera.scale * factor));
       const k = next / camera.scale;
       camera.x = mid.x - (mid.x - camera.x) * k;
       camera.y = mid.y - (mid.y - camera.y) * k;
@@ -6409,27 +6411,86 @@
       .xy-week { grid-column: auto; }
     }
     @media (max-width: 720px) {
-      #xy-nav { top: 8px; left: 8px; right: 8px; min-height: 48px; padding: 6px 8px; gap: 8px; border-radius: 11px; }
-      .xy-brand b { font-size: 12px; }
+      /* 触摸端：拖动星星时不要滚页面、不要触发下拉刷新、不要显示点击高亮 */
+      html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+      #space, #nebula, #fx3d { touch-action: none; }
+
+      /* 顶部导航：留出刘海安全区，点击目标抬到 40px 以上 */
+      #xy-nav {
+        top: calc(8px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        right: calc(8px + env(safe-area-inset-right, 0px));
+        min-height: 52px; padding: 6px 8px; gap: 8px; border-radius: 12px;
+      }
+      .xy-brand b { font-size: 12.5px; }
       .xy-brand { gap: 5px; }
       .xy-nav-tabs { gap: 0; margin-left: 0; }
-      .xy-nav-tabs button { padding: 7px 7px; font-size: 10.5px; }
+      .xy-nav-tabs button { min-height: 40px; padding: 0 9px; font-size: 11.5px; }
       .xy-nav-actions { gap: 3px; }
-      .xy-nav-actions .xy-quiet { padding: 7px 7px; font-size: 10px; }
+      .xy-nav-actions .xy-quiet { min-height: 40px; padding: 0 10px; font-size: 11px; }
       .xy-nav-actions .xy-long { display: none; }
       .xy-nav-actions .xy-short { display: inline; }
-      .xy-page { inset: 66px 6px 8px; border-radius: 14px; }
+
+      /* 页面面板 */
+      .xy-page {
+        inset: calc(72px + env(safe-area-inset-top, 0px))
+               calc(6px + env(safe-area-inset-right, 0px))
+               calc(8px + env(safe-area-inset-bottom, 0px))
+               calc(6px + env(safe-area-inset-left, 0px));
+        border-radius: 14px;
+      }
       .xy-page-head { padding: 13px 13px 11px; gap: 8px; flex-wrap: wrap; align-items: center; }
       .xy-page-head h2 { font-size: 25px; }
       .xy-page-body { padding: 13px 12px 24px; }
       .xy-toolbar { gap: 5px; }
       .xy-toolbar select { flex: 1; min-width: 92px; }
-      .xy-toolbar .xy-quiet { margin-left: 0; }
+      .xy-toolbar .xy-quiet { margin-left: 0; min-height: 38px; }
+      .xy-tabs button { min-height: 40px; padding: 0 12px; font-size: 12px; }
+
+      /* 卡片：手机上字号抬一档，标签不再挤成一条 */
+      .xy-tree-card { padding: 13px 13px; }
+      .xy-tree-card > p { font-size: 13.5px; line-height: 1.85; }
+      .xy-tree-meta { font-size: 10px; gap: 6px; }
+      .xy-chip-emotion { font-size: 11px; padding: 3px 9px; min-height: 24px; }
+      .xy-chip-meta { font-size: 10px; }
+      .xy-intensity { font-size: 10px; }
+      .xy-tree-foot { flex-wrap: wrap; row-gap: 8px; }
+      .xy-resonate { min-height: 34px; padding: 0 12px; font-size: 11px; }
+      .xy-empty, .xy-note { font-size: 12px; }
+      .xy-legend > summary { padding: 12px 13px; font-size: 12px; }
+      .xy-legend dl { grid-template-columns: 1fr; gap: 11px; padding: 12px 13px 15px; }
+      .xy-legend dd { font-size: 11.5px; }
+
+      /* 统计页 */
       .xy-stats-top { grid-template-columns: 1fr 1fr; }
       .xy-stats-top .xy-stat:last-child { grid-column: span 2; }
-      .xy-sky-composer { bottom: 12px; width: calc(100vw - 18px); padding: 8px 10px; }
-      .hud { display: none !important; }
       .xy-week-chart { height: 108px; }
+      .hud { display: none !important; }
+
+      /* 底部输入框：贴住安全区，按钮抬到 40px */
+      .xy-sky-composer {
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        width: calc(100vw - 18px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+        padding: 9px 11px;
+      }
+      .xy-sky-composer textarea { font-size: 14px; }
+      .xy-sky-composer .xy-seg button { min-height: 38px; padding: 0 14px; font-size: 12px; }
+      .xy-sky-bar .xy-primary { min-height: 40px; padding: 0 20px; font-size: 13px; }
+
+      /* 星星详情：手机上信息格改两列，按钮加大 */
+      .xy-modal { padding: 12px; }
+      .xy-modal-card { width: 100%; max-height: 78vh; padding: 20px 18px 18px; border-radius: 14px; }
+      .xy-modal-x { width: 36px; height: 36px; font-size: 20px; }
+      .xy-star-head { padding-right: 42px; gap: 10px; }
+      .xy-star-head-main b { font-size: 20px; }
+      .xy-star-content { font-size: 14px; line-height: 1.95; padding: 13px 14px; }
+      .xy-star-info { grid-template-columns: repeat(2, 1fr); }
+      .xy-star-info > div { padding: 9px 11px; }
+      .xy-star-info b { font-size: 13px; }
+      .xy-star-scores-head span { font-size: 12px; }
+      .xy-star-bar { grid-template-columns: 4em 1fr 2.6em; }
+      .xy-star-bar span { font-size: 11.5px; }
+      .xy-star-nav button { min-height: 40px; padding: 0 14px; font-size: 12px; }
     }
     @media (prefers-reduced-motion: reduce) {
       #xy-app *, #xy-app *::before, #xy-app *::after { transition: none !important; animation: none !important; }
