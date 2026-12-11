@@ -3004,11 +3004,13 @@
   const camera = { scale: 1, x: 0, y: 0 };
   let skyDragging = false;
   window.__camera = camera; // 调试/自动化用
-  const CAMERA_MIN = 1;
+  const CAMERA_HOME = 1;      // 刚打开时的档位
+  const CAMERA_MIN = 0.62;    // 还能再缩小一点，看清整片星野
   const CAMERA_MAX = 4;
 
   function clampCamera() {
-    // 世界比视口大，1× 时四向各有一点点拖动余量
+    // 世界比视口大，1× 时四向各有一点点拖动余量；
+    // 缩到比视口还小时自动居中，四周留出夜空
     const vw = WW * camera.scale;
     const vh = WH * camera.scale;
     camera.x = vw <= W ? (W - vw) / 2 : Math.min(0, Math.max(W - vw, camera.x));
@@ -3017,7 +3019,7 @@
 
   // 相机回到"居中"，也就是刚打开时的样子
   function resetCamera() {
-    camera.scale = CAMERA_MIN;
+    camera.scale = CAMERA_HOME;
     camera.x = (W - WW * camera.scale) / 2;
     camera.y = (H - WH * camera.scale) / 2;
   }
@@ -3793,8 +3795,8 @@
     buildAsteroids();
     buildEarth();
 
-    // 世界尺寸变了，相机重新居中（缩放保留用户当前档位）
-    if (camera.scale <= CAMERA_MIN + 0.001) resetCamera();
+    // 世界尺寸变了，相机重新夹紧；停在初始档位时顺便居中
+    if (Math.abs(camera.scale - CAMERA_HOME) < 0.001) resetCamera();
     else clampCamera();
 
     rebuildLayout();
@@ -4067,22 +4069,28 @@
     drawShooting();
 
     // ---- 情绪氛围 ----
-    // 世界比视口大，这里统一按世界矩形铺满，否则边缘会露出没画到的细条
+    // 按"当前可见的世界矩形"铺色：缩到比视口还小时也不会露出矩形边
     const av = Math.abs(mood.valence);
     const wcx = WW / 2;
     const wcy = WH / 2;
+    const view = {
+      x: -camera.x / camera.scale,
+      y: -camera.y / camera.scale,
+      w: W / camera.scale,
+      h: H / camera.scale,
+    };
     if (mood.valence < -0.06 && av > 0.02) {
       ctx.globalCompositeOperation = "source-over";
       const dim = av * 0.2;
       ctx.fillStyle = "rgba(3,6,16," + dim + ")";
-      ctx.fillRect(-OFFX, -OFFY, WW, WH);
+      ctx.fillRect(view.x, view.y, view.w, view.h);
 
       const cool = ctx.createRadialGradient(wcx, wcy, 0, wcx, wcy, Math.max(WW, WH) * 0.75);
       cool.addColorStop(0, "rgba(30,52,130," + (0.05 * av) + ")");
       cool.addColorStop(1, "rgba(10,20,60,0)");
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = cool;
-      ctx.fillRect(-OFFX, -OFFY, WW, WH);
+      ctx.fillRect(view.x, view.y, view.w, view.h);
     } else if (mood.valence > 0.06) {
       const warm = ctx.createRadialGradient(wcx, wcy, 0, wcx, wcy, Math.max(WW, WH) * 0.7);
       warm.addColorStop(0, "rgba(255,196,120," + (0.05 * av + mood.arousal * 0.018) + ")");
@@ -4090,7 +4098,7 @@
       warm.addColorStop(1, "rgba(255,180,100,0)");
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = warm;
-      ctx.fillRect(-OFFX, -OFFY, WW, WH);
+      ctx.fillRect(view.x, view.y, view.w, view.h);
     }
 
     // ---- 舱内灯光映在玻璃上（左下角，HUD 那个位置） ----
@@ -4107,7 +4115,7 @@
       rg.addColorStop(0.72, "rgba(255,178,112," + (warm * 0.12).toFixed(3) + ")");
       rg.addColorStop(1, "rgba(255,175,110,0)");
       ctx.fillStyle = rg;
-      ctx.fillRect(-OFFX, -OFFY, WW, WH);
+      ctx.fillRect(view.x, view.y, view.w, view.h);
 
       // 沿底边再铺一层极淡的横向光，像面板的光往上溢
       const bottom = OFFY + H;
