@@ -6091,48 +6091,38 @@
     .xy-toolbar .xy-quiet { margin-left: auto; }
 
     .xy-list { display: grid; gap: 10px; }
+
+    /* 总览卡片：左侧一条情绪色带，顶部只留「情绪 · 时间」 */
     .xy-tree-card {
+      --tone: #9fc9ff; --tone-a: .7;
+      position: relative; overflow: hidden;
       border: 1px solid rgba(150, 180, 235, 0.14); border-radius: 12px;
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015));
-      padding: 14px 16px; transition: border-color .25s, transform .25s, background .25s;
+      padding: 13px 16px 13px 19px;
+      transition: border-color .25s, transform .25s, background .25s;
+    }
+    .xy-tree-card[data-tone="cold"] { --tone: #7f9bff; }
+    .xy-tree-card[data-tone="warm"] { --tone: #ffcd8a; }
+    .xy-tree-card[data-tone="calm"] { --tone: #cfe0f6; }
+    .xy-tree-card::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--tone); opacity: var(--tone-a);
     }
     .xy-tree-card:hover { border-color: rgba(160, 205, 255, 0.30); background: rgba(255,255,255,0.045); }
-    .xy-tree-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--mono); font-size: 9px; color: var(--faint); }
-    .xy-tag { color: #9cc9ff; border: 1px solid rgba(120, 180, 255, 0.22); border-radius: 4px; padding: 3px 6px; letter-spacing: .03em; }
-    .xy-mood { letter-spacing: .06em; }
-    .xy-mood.positive { color: #ffc978; }
-    .xy-mood.negative { color: #98b9ff; }
-    .xy-mood.neutral { color: #c4d2e9; }
-
-    /* 总览卡片上的情绪标记 */
-    .xy-chip-emotion {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 3px 9px; border-radius: 99px; font-size: 10px; letter-spacing: .04em;
-      border: 1px solid rgba(150, 180, 235, 0.22); color: #d5e3f8;
-      background: rgba(140, 180, 255, 0.07);
+    .xy-tree-meta {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-family: var(--mono); font-size: 9.5px; color: var(--faint);
     }
-    .xy-chip-emotion i {
-      width: 6px; height: 6px; border-radius: 50%;
-      background: currentColor; box-shadow: 0 0 8px currentColor;
-    }
-    .xy-chip-emotion[data-tone="cold"] { color: #98b9ff; border-color: rgba(110, 150, 240, 0.30); background: rgba(90, 130, 220, 0.10); }
-    .xy-chip-emotion[data-tone="warm"] { color: #ffc978; border-color: rgba(255, 190, 110, 0.30); background: rgba(255, 180, 100, 0.09); }
-    .xy-chip-emotion[data-tone="calm"] { color: #c4d2e9; }
-    .xy-chip-meta {
-      font-family: var(--mono); font-size: 9px; letter-spacing: .06em; color: var(--faint);
-      border: 1px solid rgba(150, 180, 235, 0.14); border-radius: 4px; padding: 3px 7px;
-    }
-    .xy-intensity {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-family: var(--mono); font-size: 9px; color: var(--faint); letter-spacing: .04em;
-    }
-    .xy-intensity > i {
-      position: relative; display: block; width: 44px; height: 3px;
-      border-radius: 99px; background: rgba(150, 180, 235, 0.16); overflow: hidden;
-    }
-    .xy-intensity > i > b {
-      position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px;
-      background: linear-gradient(90deg, #6fe3ff, #b58cff);
+    .xy-tree-mood { color: var(--tone); font-family: var(--sans); font-size: 12.5px; letter-spacing: .04em; }
+    .xy-tree-meta .xy-time { margin-left: auto; letter-spacing: .03em; }
+    .xy-tree-card > p { margin: 9px 0 11px; color: #dce7f8; font-size: 13px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
+    .xy-tree-foot { display: flex; align-items: center; gap: 10px; font-size: 9px; color: var(--faint); }
+    .xy-tree-foot .xy-scene { font-family: var(--mono); letter-spacing: .06em; }
+    .xy-tree-foot .xy-resonate { margin-left: auto; }
+    .xy-resonate {
+      border: 1px solid rgba(150, 180, 235, 0.20); background: transparent;
+      color: var(--dim); border-radius: 999px; padding: 4px 9px;
+      font-size: 10px; transition: color .2s, border-color .2s, background .2s;
     }
 
     /* 指标说明：默认收起，只占一行 */
@@ -6161,14 +6151,6 @@
     .xy-legend dl > div { display: grid; gap: 3px; }
     .xy-legend dt { color: #cfe1ff; font-size: 11.5px; letter-spacing: .06em; }
     .xy-legend dd { margin: 0; color: var(--faint); font-size: 11px; line-height: 1.85; }
-    .xy-tree-card > p { margin: 11px 0 12px; color: #dce7f8; font-size: 13px; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
-    .xy-tree-foot { display: flex; align-items: center; gap: 10px; font-size: 9px; color: var(--faint); }
-    .xy-tree-foot .xy-time { margin-left: auto; font-family: var(--mono); letter-spacing: .03em; }
-    .xy-resonate {
-      border: 1px solid rgba(150, 180, 235, 0.20); background: transparent;
-      color: var(--dim); border-radius: 999px; padding: 4px 9px;
-      font-size: 10px; transition: color .2s, border-color .2s, background .2s;
-    }
     .xy-resonate b { color: #bcd6ff; font-weight: 400; margin-left: 3px; }
     .xy-resonate:hover:not(:disabled), .xy-resonate.on { color: #e8f4ff; border-color: rgba(160, 210, 255, 0.55); background: rgba(140, 190, 255, 0.10); }
     .xy-resonate:disabled { opacity: .35; cursor: default; }
@@ -6215,21 +6197,43 @@
 
     /* 统计 */
     .xy-stats-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .xy-stat { padding: 14px; border: 1px solid rgba(150, 180, 235, 0.14); border-radius: 11px; background: rgba(255,255,255,0.025); }
+    .xy-stat {
+      --accent: #9fc9ff;
+      position: relative; overflow: hidden;
+      padding: 14px 14px 14px 17px;
+      border: 1px solid rgba(150, 180, 235, 0.14); border-radius: 11px;
+      background: rgba(255,255,255,0.025);
+    }
+    .xy-stat::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--accent); opacity: .85;
+    }
+    .xy-stat[data-accent="warm"] { --accent: #ffcd8a; }
+    .xy-stat[data-accent="cold"] { --accent: #7f9bff; }
+    .xy-stat[data-accent="calm"] { --accent: #cfe0f6; }
     .xy-stat span { display: block; color: var(--faint); font-size: 9px; letter-spacing: .12em; }
-    .xy-stat b { display: inline-block; margin-top: 8px; font-family: var(--mono); font-weight: 200; font-size: 25px; color: #cfe3ff; }
+    .xy-stat b { display: inline-block; margin-top: 8px; font-family: var(--mono); font-weight: 200; font-size: 27px; color: var(--accent); }
     .xy-stat em { margin-left: 4px; color: var(--faint); font-style: normal; font-size: 9px; }
+
+    /* 情绪分布：堆叠色带 + 图例 */
+    .xy-dist-band {
+      display: flex; height: 8px; border-radius: 99px; overflow: hidden;
+      background: rgba(150, 180, 235, 0.10);
+    }
+    .xy-dist-band i { display: block; height: 100%; }
+    .xy-dist-band i:first-child { border-radius: 99px 0 0 99px; }
+    .xy-dist-band i:last-child { border-radius: 0 99px 99px 0; }
+    .xy-dist-band i:only-child { border-radius: 99px; }
+    .xy-dist-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
+    .xy-dist-legend span {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--dim); font-size: 10.5px; letter-spacing: .04em;
+    }
+    .xy-dist-legend i { width: 7px; height: 7px; border-radius: 50%; }
+    .xy-dist-legend b { color: var(--faint); font-family: var(--mono); font-weight: 400; }
     .xy-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .xy-panel { padding: 15px; border: 1px solid rgba(150, 180, 235, 0.14); border-radius: 11px; background: rgba(255,255,255,0.022); }
     .xy-panel h3 { margin: 0 0 14px; color: var(--dim); font-family: var(--mono); font-weight: 400; font-size: 9px; letter-spacing: .18em; }
-    .xy-bar-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 10px; color: var(--dim); }
-    .xy-bar-row > span { width: 28px; flex: 0 0 auto; }
-    .xy-bar-row > b { width: 24px; text-align: right; color: var(--faint); font-weight: 400; font-family: var(--mono); }
-    .xy-bar { flex: 1; height: 4px; border-radius: 99px; background: rgba(140, 165, 215, 0.12); overflow: hidden; }
-    .xy-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #6fe3ff, #b58cff); transition: width .8s cubic-bezier(.19,.78,.16,1); }
-    .xy-bar i.positive { background: linear-gradient(90deg, #ffd38a, #ffb86b); }
-    .xy-bar i.negative { background: linear-gradient(90deg, #6c86d8, #9fbfff); }
-    .xy-bar i.neutral { background: linear-gradient(90deg, #8b9ab7, #d3def0); }
     .xy-week { grid-column: span 2; }
     .xy-week-chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; height: 138px; padding-top: 8px; }
     .xy-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; color: var(--faint); font-size: 8px; }
@@ -6319,11 +6323,12 @@
     }
     .xy-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
-    /* 星空：悬浮读一句，点击看整段 */
+    /* 星空：悬浮只给一句 + 一个情绪色点 */
     .xy-star-tip {
-      position: fixed; z-index: 1500; left: 0; top: 0; max-width: 288px;
-      padding: 10px 12px 9px; border-radius: 12px;
-      border: 1px solid rgba(160, 200, 255, 0.26);
+      position: fixed; z-index: 1500; left: 0; top: 0; max-width: 280px;
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 10px 13px; border-radius: 12px;
+      border: 1px solid rgba(160, 200, 255, 0.22);
       background: linear-gradient(180deg, rgba(10, 16, 34, 0.95), rgba(5, 9, 20, 0.93));
       box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(220, 235, 255, 0.07);
       backdrop-filter: blur(14px);
@@ -6331,78 +6336,80 @@
       transition: opacity .16s ease, transform .16s ease;
     }
     .xy-star-tip.on { opacity: 1; transform: translateY(0); }
+    .xy-star-tip i {
+      flex: 0 0 auto; width: 7px; height: 7px; margin-top: 7px; border-radius: 50%;
+      background: var(--dot, #cfe1ff); box-shadow: 0 0 10px var(--dot, #cfe1ff);
+    }
     .xy-star-tip p {
       margin: 0; color: #e6efff; font-size: 12.5px; line-height: 1.75; word-break: break-word;
-      display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .xy-star-tip .xy-star-tip-meta {
-      display: flex; gap: 10px; justify-content: space-between; margin-top: 7px;
-      color: var(--faint); font-family: var(--mono); font-size: 8.5px; letter-spacing: .12em;
-    }
-    .xy-star-tip .xy-star-tip-hint { display: block; margin-top: 6px; color: #8fd0ff; font-size: 9.5px; letter-spacing: .1em; }
 
-    /* 星星详情 */
-    .xy-star-detail { --tone: #9fc9ff; --tone-soft: rgba(159, 201, 255, 0.14); min-height: 288px; }
+    /* 星星详情：只留 4 块 —— 情绪词 / 引文 / 一行元信息 / 构成色带 */
+    .xy-star-detail { --tone: #9fc9ff; --tone-soft: rgba(159, 201, 255, 0.14); min-height: 268px; }
     .xy-star-detail[data-tone="cold"] { --tone: #7f9bff; --tone-soft: rgba(96, 126, 220, 0.16); }
     .xy-star-detail[data-tone="warm"] { --tone: #ffcd8a; --tone-soft: rgba(255, 190, 120, 0.15); }
     .xy-star-detail[data-tone="calm"] { --tone: #cfe0f6; --tone-soft: rgba(200, 220, 245, 0.12); }
 
-    .xy-star-head { display: flex; align-items: center; gap: 12px; padding-right: 36px; }
-    .xy-star-dot {
-      flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%;
-      background: var(--dot, #cfe1ff);
-      box-shadow: 0 0 14px var(--dot, #cfe1ff), 0 0 30px var(--dot, #cfe1ff);
+    .xy-star-title {
+      display: flex; align-items: baseline; gap: 10px; padding-right: 38px;
+      margin: 0;
+      font-family: var(--serif); font-weight: 400; font-size: 27px;
+      letter-spacing: .04em; color: var(--tone);
     }
-    .xy-star-head-main { display: grid; gap: 2px; min-width: 0; }
-    .xy-star-head-main b {
-      font-family: var(--serif); font-weight: 400; font-size: 22px;
-      letter-spacing: .04em; color: #eef4ff;
+    .xy-star-title em {
+      font-style: normal; font-family: var(--mono); font-size: 9px;
+      letter-spacing: .16em; color: var(--faint);
     }
-    .xy-star-head-main small { color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: .14em; }
-    .xy-star-badge {
-      margin-left: auto; font-style: normal; font-size: 9px; letter-spacing: .14em;
-      padding: 3px 8px; border-radius: 99px; color: var(--tone);
+    .xy-star-title b {
+      margin-left: auto; font-weight: 400; font-family: var(--mono);
+      font-size: 9px; letter-spacing: .14em; color: var(--tone);
+      padding: 3px 8px; border-radius: 99px;
       border: 1px solid var(--tone); background: var(--tone-soft);
     }
 
     .xy-star-content {
-      margin: 16px 0 0; padding: 15px 16px;
+      margin: 16px 0 0; padding: 14px 16px;
       border-left: 2px solid var(--tone);
       border-radius: 0 12px 12px 0;
       background: rgba(255, 255, 255, 0.03);
       color: #e6efff; font-size: 14px; line-height: 2; white-space: pre-wrap; word-break: break-word;
     }
 
-    .xy-star-info {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-      gap: 1px; margin-top: 16px;
-      border: 1px solid rgba(150, 180, 235, 0.14); border-radius: 10px; overflow: hidden;
+    .xy-star-line {
+      display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+      margin-top: 14px;
+      color: var(--dim); font-size: 11.5px; letter-spacing: .04em;
+    }
+    .xy-star-line span { white-space: nowrap; }
+    .xy-star-line i { font-style: normal; color: #3d4761; }
+    .xy-star-line time { color: var(--faint); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; }
+
+    .xy-star-spectrum {
+      display: flex; height: 7px; margin-top: 15px;
+      border-radius: 99px; overflow: hidden;
       background: rgba(150, 180, 235, 0.10);
     }
-    .xy-star-info > div { display: grid; gap: 3px; padding: 10px 12px; background: rgba(7, 12, 26, 0.92); }
-    .xy-star-info span { color: var(--faint); font-size: 9px; letter-spacing: .16em; }
-    .xy-star-info b { color: #dbe7fb; font-weight: 400; font-size: 12.5px; letter-spacing: .02em; }
+    .xy-star-spectrum i { display: block; height: 100%; }
+    .xy-star-spectrum i:first-child { border-radius: 99px 0 0 99px; }
+    .xy-star-spectrum i:last-child { border-radius: 0 99px 99px 0; }
+    .xy-star-spectrum i:only-child { border-radius: 99px; }
 
-    .xy-star-scores { margin-top: 16px; }
-    .xy-star-scores-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 9px; }
-    .xy-star-scores-head span { color: #cfe1ff; font-size: 11px; letter-spacing: .1em; }
-    .xy-star-scores-head em {
-      margin-left: auto; font-style: normal; color: var(--faint);
-      font-family: var(--mono); font-size: 8.5px; letter-spacing: .1em;
+    .xy-star-legend {
+      display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 9px;
+      color: var(--faint); font-size: 10.5px; letter-spacing: .04em;
     }
-    .xy-star-bar { display: grid; grid-template-columns: 4.5em 1fr 3em; align-items: center; gap: 10px; margin-top: 7px; }
-    .xy-star-bar span { color: var(--dim); font-size: 11px; letter-spacing: .04em; }
-    .xy-star-bar i {
-      display: block; height: 4px; border-radius: 99px;
-      background: linear-gradient(90deg, var(--tone), rgba(159, 201, 255, 0.35));
-      box-shadow: 0 0 12px var(--tone-soft);
-    }
-    .xy-star-bar b { color: var(--faint); font-family: var(--mono); font-size: 9px; font-weight: 400; text-align: right; }
+    .xy-star-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .xy-star-legend i { width: 6px; height: 6px; border-radius: 50%; }
 
-    .xy-star-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+    .xy-star-foot {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin-top: 20px; padding-top: 14px;
+      border-top: 1px solid rgba(150, 180, 235, 0.12);
+    }
+    .xy-star-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
     .xy-star-nav span { color: var(--faint); font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; }
-    .xy-star-actions { display: flex; margin-top: 16px; }
-    .xy-resonate-lg { min-height: 38px; padding: 0 18px; font-size: 12.5px; }
+    .xy-resonate-lg { min-height: 34px; padding: 0 16px; font-size: 12px; }
 
     /* 隐藏原有演示控件，保留星空、HUD 与光效 */
     .composer, .found-chip, #moodBtn, #skyline, .quiet-acts, #verdict, #memory, #sayline { display: none !important; }
@@ -6450,12 +6457,10 @@
       .xy-tabs button { min-height: 40px; padding: 0 12px; font-size: 12px; }
 
       /* 卡片：手机上字号抬一档，标签不再挤成一条 */
-      .xy-tree-card { padding: 13px 13px; }
+      .xy-tree-card { padding: 13px 13px 13px 17px; }
       .xy-tree-card > p { font-size: 13.5px; line-height: 1.85; }
       .xy-tree-meta { font-size: 10px; gap: 6px; }
-      .xy-chip-emotion { font-size: 11px; padding: 3px 9px; min-height: 24px; }
-      .xy-chip-meta { font-size: 10px; }
-      .xy-intensity { font-size: 10px; }
+      .xy-tree-mood { font-size: 13px; }
       .xy-tree-foot { flex-wrap: wrap; row-gap: 8px; }
       .xy-resonate { min-height: 34px; padding: 0 12px; font-size: 11px; }
       .xy-empty, .xy-note { font-size: 12px; }
@@ -6479,19 +6484,14 @@
       .xy-sky-composer .xy-seg button { min-height: 38px; padding: 0 14px; font-size: 12px; }
       .xy-sky-bar .xy-primary { min-height: 40px; padding: 0 20px; font-size: 13px; }
 
-      /* 星星详情：手机上信息格改两列，按钮加大 */
+      /* 星星详情：手机上标题收一档，按钮加大 */
       .xy-modal { padding: 12px; }
       .xy-modal-card { width: 100%; max-height: 78vh; padding: 20px 18px 18px; border-radius: 14px; }
       .xy-modal-x { width: 36px; height: 36px; font-size: 20px; }
-      .xy-star-head { padding-right: 42px; gap: 10px; }
-      .xy-star-head-main b { font-size: 20px; }
+      .xy-star-title { font-size: 24px; padding-right: 42px; }
       .xy-star-content { font-size: 14px; line-height: 1.95; padding: 13px 14px; }
-      .xy-star-info { grid-template-columns: repeat(2, 1fr); }
-      .xy-star-info > div { padding: 9px 11px; }
-      .xy-star-info b { font-size: 13px; }
-      .xy-star-scores-head span { font-size: 12px; }
-      .xy-star-bar { grid-template-columns: 4em 1fr 2.6em; }
-      .xy-star-bar span { font-size: 11.5px; }
+      .xy-star-line { font-size: 12px; gap: 8px; }
+      .xy-star-legend { font-size: 11px; }
       .xy-star-nav button { min-height: 40px; padding: 0 14px; font-size: 12px; }
       .xy-resonate-lg { min-height: 44px; padding: 0 20px; font-size: 13px; }
     }
@@ -6640,9 +6640,9 @@
         </div>
         <div class="xy-page-body">
           <div class="xy-stats-top">
-            <div class="xy-stat"><span>公开心事</span><b id="xy-stat-total">—</b><em>颗星</em></div>
-            <div class="xy-stat"><span>整体强度</span><b id="xy-stat-arousal">—</b><em>%</em></div>
-            <div class="xy-stat"><span>主导情绪</span><b id="xy-stat-dominant">—</b><em>今晚</em></div>
+            <div class="xy-stat" data-accent="calm"><span>公开心事</span><b id="xy-stat-total">—</b><em>颗星</em></div>
+            <div class="xy-stat" data-accent="warm"><span>整体强度</span><b id="xy-stat-arousal">—</b><em>%</em></div>
+            <div class="xy-stat" data-accent="cold"><span>主导情绪</span><b id="xy-stat-dominant">—</b><em>今晚</em></div>
           </div>
           <div class="xy-stats-grid">
             <div class="xy-panel"><h3>情绪分布</h3><div id="xy-dist"></div></div>
@@ -6802,6 +6802,9 @@
       const list = state.meta?.emotions || FALLBACK_META.emotions;
       return list.find((item) => item.value === emotion)?.label || LABELS[emotion] || emotion || "中性";
     };
+
+    // 情绪构成色带用的三段色：冷 → 中 → 暖，和星空的色标同源
+    const SPECTRUM = ["#7f9bff", "#cfe0f6", "#ffcd8a"];
 
     // 冷暖色调：详情面板的边框、圆点、强度条都跟着它走
     const emotionTone = (post) => {
@@ -6977,18 +6980,10 @@
       }
 
       const latest = posts[0] || {};
-      const meta = [fmtTime(latest.publishAt || latest.createdAt), sceneLabel(latest.sceneTag)]
-        .filter(Boolean)
-        .join(" · ");
-      const hint = posts.length > 1
-        ? "点击读这一段的 " + posts.length + " 条心事"
-        : "点击读完整内容";
-
+      // 只给一句 + 一个情绪色点；点开之后才有更多
       tip.innerHTML =
-        "<p>" + escapeHtml(latest.content || "") + "</p>" +
-        '<div class="xy-star-tip-meta"><span>' + escapeHtml(meta || "今晚") + "</span>" +
-        (posts.length > 1 ? "<span>" + posts.length + " 条</span>" : "") + "</div>" +
-        '<span class="xy-star-tip-hint">' + escapeHtml(hint) + "</span>";
+        '<i style="--dot:' + escapeHtml(cluster.color || "#cfe1ff") + '"></i>' +
+        "<p>" + escapeHtml(latest.content || "") + "</p>";
 
       tip.classList.add("on");
       tip.setAttribute("aria-hidden", "false");
@@ -7012,65 +7007,64 @@
       const tone = emotionTone(post);
       const emotion = emotionName(post);
       const intensity = Math.max(1, Math.min(10, Math.round(Number(post.intensity) || 5)));
-      const valence = Number(post.valence) || 0;
-      const arousal = Number(post.arousal) || 0;
       const when = fmtTime(post.publishAt || post.createdAt);
       const place = post.sceneTagLabel || sceneLabel(post.sceneTag) || "";
-      const where = post.campusLocationLabel && post.campusLocation !== "unspecified"
-        ? post.campusLocationLabel
-        : "";
 
-      // 情绪构成：优先用分析器的细粒度结果，没有就退回三分类
-      const scores = Array.isArray(post.emotionScores) && post.emotionScores.length
+      // 情绪构成：一条堆叠色带 + 图例，不再罗列百分比
+      const scores = (Array.isArray(post.emotionScores) && post.emotionScores.length
         ? post.emotionScores.slice(0, 3)
-        : [{ label: emotion, score: 1 }];
-      const scoreBars = scores.map((row) => {
-        const pct = Math.max(6, Math.min(100, Math.round((Number(row.score) || 0) * 100)));
-        return '<div class="xy-star-bar"><span>' + escapeHtml(String(row.label || "")) + "</span>" +
-          '<i style="width:' + pct + '%"></i>' +
-          "<b>" + pct + "%</b></div>";
-      }).join("");
+        : [{ label: emotion, score: 1 }]
+      ).map((row, i) => ({
+        label: String(row.label || ""),
+        pct: Math.max(4, Math.round((Number(row.score) || 0) * 100)),
+        color: SPECTRUM[i % SPECTRUM.length],
+      }));
+      const totalPct = scores.reduce((sum, row) => sum + row.pct, 0) || 1;
+      const spectrum = scores
+        .map((row) => '<i style="width:' + ((row.pct / totalPct) * 100).toFixed(1) + "%;background:" + row.color + '"></i>')
+        .join("");
+      const legend = scores
+        .map((row) => '<span><i style="background:' + row.color + '"></i>' + escapeHtml(row.label) + "</span>")
+        .join("");
+
+      // 一行元信息：强度 · 场景 · 地点 · 时间
+      const metaLine = [
+        "强度 " + intensity,
+        place,
+        post.campusLocationLabel && post.campusLocation !== "unspecified" ? post.campusLocationLabel : "",
+        when,
+      ].filter(Boolean);
 
       showModal(
         '<div class="xy-star-detail" data-tone="' + tone + '">' +
-        '<div class="xy-star-head">' +
-        '<span class="xy-star-dot" style="--dot:' + escapeHtml(cluster.color || "#cfe1ff") + '"></span>' +
-        '<div class="xy-star-head-main">' +
-        "<b>" + escapeHtml(emotion) + "</b>" +
-        '<small>强度 ' + intensity + "/10 · " + (post.isMine ? "我发的" : "同校匿名") + "</small>" +
-        "</div>" +
-        (post.isMine ? '<em class="xy-star-badge">我的</em>' : "") +
-        "</div>" +
+        '<h3 class="xy-star-title">' + escapeHtml(emotion) +
+        (post.isMine ? "<b>我的</b>" : "") +
+        "</h3>" +
 
         '<p class="xy-star-content">' + escapeHtml(post.content || "") + "</p>" +
 
-        '<div class="xy-star-info">' +
-        '<div><span>情绪</span><b>' + escapeHtml(emotion) + "</b></div>" +
-        '<div><span>强度</span><b>' + intensity + "/10</b></div>" +
-        (place ? '<div><span>场景</span><b>' + escapeHtml(place) + "</b></div>" : "") +
-        (where ? '<div><span>地点</span><b>' + escapeHtml(where) + "</b></div>" : "") +
-        (when ? '<div><span>时间</span><b>' + escapeHtml(when) + "</b></div>" : "") +
+        '<div class="xy-star-line">' +
+        metaLine.map((part, i) => (i ? "<i>·</i>" : "") + "<span>" + escapeHtml(part) + "</span>").join("") +
         "</div>" +
 
-        '<div class="xy-star-scores">' +
-        '<div class="xy-star-scores-head"><span>情绪构成</span><em>' +
-        "愉快 " + (valence >= 0 ? "+" : "") + valence.toFixed(2) + " · 唤醒 " + arousal.toFixed(2) +
-        "</em></div>" + scoreBars + "</div>" +
+        '<div class="xy-star-spectrum">' + spectrum + "</div>" +
+        '<div class="xy-star-legend">' + legend + "</div>" +
 
-        (post.id
-          ? '<div class="xy-star-actions">' +
-            '<button type="button" class="xy-resonate xy-resonate-lg' + (post.resonated ? " on" : "") + '"' +
-            ' data-resonate="' + escapeHtml(post.id) + '"' +
-            (post.isMine ? ' disabled title="这是你自己的树洞"' : "") + ">◇ 同感 <b>" +
-            (Number(post.resonanceCount) || 0) + "</b></button>" +
-            "</div>"
-          : "") +
-
-        (list.length > 1
-          ? '<div class="xy-star-nav">' +
-            '<button type="button" class="xy-quiet" data-star-nav="-1">‹ 上一颗</button>' +
-            "<span>" + (index + 1) + " / " + list.length + "</span>" +
-            '<button type="button" class="xy-quiet" data-star-nav="1">下一颗 ›</button>' +
+        (post.id || list.length > 1
+          ? '<div class="xy-star-foot">' +
+            (post.id
+              ? '<button type="button" class="xy-resonate xy-resonate-lg' + (post.resonated ? " on" : "") + '"' +
+                ' data-resonate="' + escapeHtml(post.id) + '"' +
+                (post.isMine ? ' disabled title="这是你自己的树洞"' : "") + ">◇ 同感 <b>" +
+                (Number(post.resonanceCount) || 0) + "</b></button>"
+              : "") +
+            (list.length > 1
+              ? '<div class="xy-star-nav">' +
+                '<button type="button" class="xy-quiet" data-star-nav="-1">‹</button>' +
+                "<span>" + (index + 1) + " / " + list.length + "</span>" +
+                '<button type="button" class="xy-quiet" data-star-nav="1">›</button>' +
+                "</div>"
+              : "") +
             "</div>"
           : "") +
         "</div>"
@@ -7213,23 +7207,18 @@
       const mood = emotionName(item);
       const intensity = Math.max(1, Math.min(10, Math.round(Number(item.intensity) || 5)));
       const scene = item.sceneTagLabel || sceneLabel(item.sceneTag);
-      const place = item.campusLocationLabel && item.campusLocation !== "unspecified"
-        ? item.campusLocationLabel
-        : "";
+      // 强度用左侧色带的深浅表示，不再单独占一行
+      const toneAlpha = (0.42 + intensity * 0.055).toFixed(2);
 
-      return `<article class="xy-tree-card" data-tree-id="${escapeHtml(item.id)}">
+      return `<article class="xy-tree-card" data-tree-id="${escapeHtml(item.id)}" data-tone="${tone}" style="--tone-a:${toneAlpha}">
         <div class="xy-tree-meta">
-          <span class="xy-chip-emotion" data-tone="${tone}"><i></i>${escapeHtml(mood)}</span>
-          <span class="xy-intensity">强度 ${intensity}<i><b style="width:${intensity * 10}%"></b></i></span>
-          ${scene ? `<span class="xy-chip-meta">${escapeHtml(scene)}</span>` : ""}
-          ${place ? `<span class="xy-chip-meta">${escapeHtml(place)}</span>` : ""}
-          ${mine ? `<span>${escapeHtml(visibilityLabel(item))}</span>` : ""}
+          <span class="xy-tree-mood">${escapeHtml(mood)}</span>
           <span class="xy-time">${escapeHtml(fmtTime(item.publishAt || item.createdAt))}</span>
         </div>
         <p>${escapeHtml(item.content)}</p>
         ${comfort}
         <div class="xy-tree-foot">
-          <span>${mine ? "匿名树洞" : "同校匿名"}</span>
+          <span>${scene ? escapeHtml(scene) + " · " : ""}${mine ? escapeHtml(visibilityLabel(item)) : "同校匿名"}</span>
           <button type="button" class="xy-resonate ${item.resonated ? "on" : ""}" data-resonate="${escapeHtml(item.id)}" ${mineFlag ? "disabled title=\"这是你自己的树洞\"" : ""}>◇ 同感 <b>${Number(item.resonanceCount) || 0}</b></button>
           ${mine ? `<button type="button" class="xy-link xy-danger" data-delete-tree="${escapeHtml(item.id)}">删除</button>` : ""}
         </div>
@@ -7674,12 +7663,21 @@
         els.dist.innerHTML = '<p class="xy-empty">今晚还没有公开数据。</p>';
         return;
       }
-      const rows = [["positive", "积极"], ["negative", "消极"], ["neutral", "中性"]];
-      els.dist.innerHTML = rows.map(([key, label]) => {
-        const count = Number(dist[key] || 0);
-        const pct = Math.round((count / total) * 100);
-        return `<div class="xy-bar-row"><span>${label}</span><div class="xy-bar"><i class="${key}" style="width:${pct}%"></i></div><b>${count}</b></div>`;
+      // 一条堆叠色带 + 图例：占比一眼就能看出来
+      const rows = [
+        ["positive", "积极", "#ffcd8a"],
+        ["negative", "消极", "#7f9bff"],
+        ["neutral", "中性", "#cfe0f6"],
+      ];
+      const band = rows.map(([key, , color]) => {
+        const pct = (Number(dist[key] || 0) / total) * 100;
+        return pct > 0 ? `<i style="width:${pct.toFixed(1)}%;background:${color}"></i>` : "";
       }).join("");
+      const legend = rows.map(([key, label, color]) => {
+        const count = Number(dist[key] || 0);
+        return `<span><i style="background:${color}"></i>${label}<b>${count}</b></span>`;
+      }).join("");
+      els.dist.innerHTML = `<div class="xy-dist-band">${band}</div><div class="xy-dist-legend">${legend}</div>`;
     }
 
     function renderWeek(days) {
