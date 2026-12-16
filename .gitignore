@@ -18,7 +18,3 @@ tools/
 ._testtmp/
 ._app.log.err
 __pycache__/
-
-# 银河背景图由 scripts/generate-galaxy-bg.py 生成，属产物，不入库
-assets/galaxy-bg.jpg
-assets/galaxy-bg.png

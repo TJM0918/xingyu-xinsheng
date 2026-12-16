@@ -58,7 +58,8 @@
 
 ```text
 .
-├─ 52-完整体-大字(1).html       # 现有前端展示页（后端默认托管在 /）
+├─ index.html                   # 新版前端「湖畔拾光」单文件页（后端默认托管在 /）
+├─ seu-echo                     # 新版前端源码；python3 build.py 可重建 index.html
 ├─ src
 │  ├─ app.js                    # Express 应用装配
 │  ├─ server.js                 # 启动 / 优雅退出
@@ -74,9 +75,12 @@
 │  └─ validators                # Zod schemas
 ├─ tests                        # 单元 + HTTP 集成测试
 ├─ docs
-│  └─ FRONTEND-HANDOFF.md       # 前端交接单 / 任务拆分 / 联调契约
+│  ├─ FRONTEND-HANDOFF.md       # 前端交接单 / 任务拆分 / 联调契约
+│  ├─ DEPLOY-RENDER.md          # Render + Atlas 部署步骤
+│  └─ DEPLOY-FRONTEND.md        # 新版前端的部署与重建说明
 ├─ scripts
-│  └─ dev-with-memory.js        # 小白一键启动用的临时内存数据库
+│  ├─ dev-with-memory.js        # 小白一键启动用的临时内存数据库
+│  └─ reanalyze.js              # 补算历史记录的情绪分析
 ├─ start-windows.bat            # Windows 双击启动
 ├─ start-mac.command            # macOS 双击启动
 ├─ FRONTEND-SETUP.md            # 前端小白使用说明书
@@ -119,7 +123,7 @@ npm run dev
 # 或 npm start
 ```
 
-打开 <http://127.0.0.1:3000>，首屏点 **「直接进入星海」** 即可；也可以继续向下滚动看介绍，或点右上角「跳过介绍，直接进入」。
+打开 <http://127.0.0.1:3000>，首屏是一段序章（✦ / “今晚，过得怎么样？”），点 **「跳过序章 ›」** 直接进入；顶部导航可在 **星海拾语 / 湖畔漂信 / 湖畔拾光** 三个场景之间切换。
 
 ### 3.2 Docker Compose
 
@@ -574,7 +578,9 @@ Content-Type: application/json
 
 ## 11. 前端接入
 
-单文件展示页已经接入天空、树洞、匿名信箱、统计四个视图，并直接调用后端接口。树洞发布时，前端会先静默调用 `/api/analyze` 得到 `emotion` / `intensity`，只用于决定星点落点，不向用户展示分析结果。你要重写前端时，核心接口如下：
+当前首页是新版「湖畔拾光」单文件页（`index.html`，源码在 `seu-echo/`），它还是**离线演示版**：公开内容、共鸣与漂流信都是页面内模拟，暂未调用下面的接口；示例信件与初始记录均为虚构。手记与收藏存在浏览器 localStorage（`seu.aurora.1`），未加密，请勿写入真实隐私。
+
+后端接口全部保留可用，接入新前端时按下面的契约对接即可。树洞发布时，前端可先静默调用 `/api/analyze` 得到 `emotion` / `intensity`，只用于决定星点落点，不向用户展示分析结果。核心接口如下：
 
 ```js
 POST /api/analyze
@@ -638,7 +644,7 @@ await fetch("http://localhost:3000/api/treeholes", {
 - [ ] 每周检查 `ModerationLog` 体量与 TTL 索引
 - [ ] 对公开池做人工抽查；规则不能替代审核
 - [ ] 若启用 LLM，完成第三方数据处理告知与校内合规确认
-- [ ] 当前单文件前端为演示方便关闭了 CSP；正式前端应拆分为静态资源并开启 CSP/nonce
+- [ ] 服务端为单文件前端关闭了 CSP；新版前端自带页面级 CSP（`default-src 'none'`），一旦接入后端 API，需为 `connect-src` 放开同源
 - [ ] 明确“非心理咨询”声明，并把支持资源放在固定入口
 - [ ] 备份策略与删除策略一致：删除树洞会硬删正文与共鸣，审计只留哈希
 

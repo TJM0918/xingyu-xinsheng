@@ -14,7 +14,7 @@ const comfortSchema = new mongoose.Schema(
 
 /**
  * 发布时用服务端分析器算出的细粒度情绪坐标。
- * 星海按 (valence, arousal) 二维网格布星，所以这两个值必须逐条保存，
+ * 前端按 (valence, arousal) 二维网格布点，所以这两个值必须逐条保存，
  * 不能再用 positive/negative/neutral 三档近似。
  */
 const analysisSchema = new mongoose.Schema(

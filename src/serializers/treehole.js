@@ -43,7 +43,7 @@ function serializeTreehole(doc, { isMine = false, resonated = false, includeComf
     isMine,
   };
 
-  // 星海布点用的细粒度坐标；老数据没有 analysis 时由调用方按 emotion/intensity 兜底。
+  // 前端布点用的细粒度坐标；老数据没有 analysis 时由调用方按 emotion/intensity 兜底。
   if (raw.analysis && typeof raw.analysis.valence === "number") {
     result.valence = raw.analysis.valence;
     result.arousal = raw.analysis.arousal;

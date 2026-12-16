@@ -55,7 +55,7 @@ if (!/^[A-Za-z0-9_.-]{1,64}$/.test(cookieName)) {
 
 const frontendFile = path.resolve(
   ROOT_DIR,
-  // 默认托管新版前端 index.html；回滚旧版星空页时改成 ./52-完整体-大字(1).html
+  // 默认托管仓库根目录的新版前端 index.html（湖畔拾光）
   process.env.FRONTEND_FILE || "index.html"
 );
 

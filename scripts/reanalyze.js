@@ -3,7 +3,7 @@
 /**
  * 回填历史树洞的情绪坐标（treehole.analysis）。
  *
- * 背景：analysis 是「星海二维布点」之后新增的字段。此前的记录没有它，
+ * 背景：analysis 是情绪二维布点之后新增的字段。此前的记录没有它，
  * 实时星图会退回到 positive/negative/neutral 三档坐标，星星仍然挤在三个点上。
  * 这个脚本按 content 重新跑一遍分析器并回填，不动 emotion / intensity（那是用户发布时的选择）。
  *
@@ -160,7 +160,7 @@ async function main() {
   }
 
   await disconnectDatabase();
-  console.log("[完成] 重新打开星海页面即可看到新的布点。");
+  console.log("[完成] 情绪坐标已回填；前端接入后即可看到新的布点。");
 }
 
 main().catch(async (error) => {

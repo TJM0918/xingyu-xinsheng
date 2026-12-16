@@ -21,7 +21,7 @@ function paginationMeta({ page, limit, total }) {
   };
 }
 
-/** 只保留星海布点需要的字段，避免把整份分析结果塞进文档。 */
+/** 只保留前端布点需要的字段，避免把整份分析结果塞进文档。 */
 function toStoredAnalysis(analysis) {
   if (!analysis) return undefined;
   return {
