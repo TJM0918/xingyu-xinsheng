@@ -1,0 +1,178 @@
+// 与后端通信。页面与 API 由同一个服务同源托管，匿名身份靠 Cookie 自动携带。
+// 公开心事走 /api/stats/realtime 一把拉齐（带 isMine / resonated / 共鸣数），
+// 漂流池信件走 /api/mailbox/pool，湖畔拾光的手记仍然只存在本机，不联网。
+let net={at:0,hidden:[]}
+
+class ApiError extends Error{
+  constructor(code,message,details,status){super(message||'出了点问题，稍后再试一次');this.code=code;this.details=details;this.status=status}
+}
+
+async function api(path,{method='GET',body}={}){
+  let res
+  try{
+    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'})
+  }catch(e){throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')}
+  let payload={}
+  try{payload=await res.json()}catch{}
+  if(!res.ok||payload.ok===false){
+    const err=payload.error||{}
+    throw new ApiError(err.code||'HTTP_'+res.status,err.message||'出了点问题，稍后再试一次',err.details,res.status)
+  }
+  return payload
+}
+
+// 后端坐标 → 页面归一化坐标：横轴是效价（左负右正），纵轴是唤醒度（越激动越靠上）
+function pointOf(v,a){return[clamp((v+1)/2,.04,.96),clamp(1-a,.06,.94)]}
+
+// 后端 15 类主导情绪 → 页面 6 色
+const domTone={喜悦:0,释然:0,期待:0,感激:0,平静:1,麻木:1,悲伤:2,委屈:2,孤独:2,疲惫:2,自卑:2,羞耻:2,焦虑:3,愤怒:4,迷茫:5}
+function toneOf(dom){return dom&&domTone[dom]!==undefined?domTone[dom]:1}
+
+// 公开池地点：页面自己的说法 → 后端枚举
+const placeKey={'九龙湖':'jiulonghu','图书馆':'library','桃园食堂':'canteen','四牌楼':'sipailou','教学楼':'teaching_building','宿舍':'dorm','校园一角':'other','不标地点':'unspecified'}
+
+// ── 身份 ────────────────────────────────────────────────────────
+async function ensureSession(){
+  const p=await api('/api/session')
+  return (p.data&&p.data.anonymousId)||''
+}
+
+// ── 星空：公开心事 ─────────────────────────────────────────────
+function starToItem(s){
+  const v=typeof s.valence==='number'?s.valence:0,a=typeof s.arousal==='number'?s.arousal:.5
+  return{
+    id:String(s.id),
+    text:s.content||'',
+    place:s.campusLocationLabel||s.sceneTagLabel||'校园',
+    scene:s.sceneTagLabel||'',
+    time:s.createdAt?Date.parse(s.createdAt):Date.now(),
+    v,a,
+    point:pointOf(v,a),
+    tone:-1,
+    col:palette[toneOf(s.dominantEmotion)],
+    dom:s.dominantEmotion||'',
+    mine:!!s.isMine,
+    latest:!!s.isLatestMine,
+    liked:!!s.resonated,
+    count:Number(s.resonanceCount)||0,
+    responses:[]
+  }
+}
+async function loadSky(){
+  const p=await api('/api/stats/realtime?limit=100')
+  const stars=p.data&&Array.isArray(p.data.stars)?p.data.stars:[]
+  pub.splice(0,pub.length,...stars.map(starToItem))
+  net.at=Date.now()
+  dirty=true
+  return pub.length
+}
+
+// 发布一条公开心事。发布前先让服务端判一次情绪：危机内容在这一步就被拦下。
+async function publishWish(text,place){
+  const probe=await api('/api/analyze',{method:'POST',body:{text}})
+  const d=probe.data||{}
+  if(d.risk&&d.risk.level===2)throw new ApiError('CRISIS_SUPPORT',d.summary||'这句话没有被公开',{support:d.support})
+  const emotion=d.polarity||'neutral'
+  const intensity=Math.max(1,Math.min(10,Math.round(1+9*(.55*Math.abs(d.valence||0)+.45*(d.arousal||.5)))))
+  const p=await api('/api/treeholes',{method:'POST',body:{content:text,emotion,intensity,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'}})
+  return p.data
+}
+async function toggleResonate(id){
+  const p=await api('/api/treeholes/'+encodeURIComponent(id)+'/resonate',{method:'POST'})
+  return p.data||{}
+}
+async function removeTreehole(id){
+  await api('/api/treeholes/'+encodeURIComponent(id),{method:'DELETE'})
+}
+
+// ── 漂流池信箱 ──────────────────────────────────────────────────
+function mailToItem(m){
+  return{
+    id:String(m.id),
+    text:m.content||'',
+    from:(m.counterpart&&m.counterpart.label)||'一位同校同学',
+    time:m.createdAt?Date.parse(m.createdAt):Date.now(),
+    replied:false,
+    thread:String(m.threadId||''),
+    pool:!!m.isPool
+  }
+}
+async function loadPool(){
+  const p=await api('/api/mailbox/pool?limit=12')
+  const rows=p.data&&Array.isArray(p.data)?p.data:[]
+  const hide=new Set(net.hidden)
+  letters.splice(0,letters.length,...rows.filter(m=>!hide.has(String(m.id))).map(mailToItem))
+  dirty=true
+  return letters.length
+}
+async function loadSent(){
+  const p=await api('/api/mailbox/sent?limit=30')
+  const rows=p.data&&Array.isArray(p.data)?p.data:[]
+  sent.splice(0,sent.length,...rows.map(mailToItem))
+  return sent.length
+}
+// 收到的信：别人捡到你的纸船后的回信，以及定向寄给你的信。
+async function loadInbox(){
+  const p=await api('/api/mailbox/inbox?limit=30')
+  const rows=p.data&&Array.isArray(p.data)?p.data:[]
+  inboxed.splice(0,inboxed.length,...rows.map(m=>({...mailToItem(m),unread:!!m.isUnread})))
+  net.unread=Number(p.meta&&p.meta.unreadCount)||0
+  return inboxed.length
+}
+async function markMailRead(id){
+  try{await api('/api/mailbox/'+encodeURIComponent(id)+'/read',{method:'PATCH'})}catch{}
+}
+async function sendLetter(text){
+  const p=await api('/api/mailbox',{method:'POST',body:{content:text}})
+  return p.data
+}
+async function replyLetter(id,text){
+  const p=await api('/api/mailbox/'+encodeURIComponent(id)+'/reply',{method:'POST',body:{content:text}})
+  return p.data
+}
+function hideMail(id){
+  if(!net.hidden.includes(id)){net.hidden.push(id);state.hiddenMail=net.hidden.slice();save()}
+}
+
+// 界面用的包装：quiet 时不弹错（自动刷新失败就安静地保留旧数据）
+async function refreshSky(quiet){
+  try{return await loadSky()}
+  catch(e){if(!quiet)fail(e);throw e}
+}
+async function refreshMail(quiet){
+  try{await loadPool();return letters.length}
+  catch(e){if(!quiet)fail(e);throw e}
+}
+// 未读数：进漂信场景或收到回信后更新角标
+async function refreshInbox(quiet){
+  try{await loadInbox();refreshBadge();return net.unread||0}
+  catch(e){if(!quiet)fail(e);throw e}
+}
+
+// ── 出错时怎么说话 ─────────────────────────────────────────────
+function supportCard(support){
+  const hot=(support&&support.hotlines||[]).map(h=>'<div class="row"><small>'+esc(h.name)+'</small><span>'+esc(h.phone)+'</span></div>').join('')
+  const campus=support&&support.campus?'<div class="row"><small>'+esc(support.campus.name)+'</small><span>'+esc(support.campus.phone)+'</span></div>':''
+  modal('这句话没有被公开','<p>'+esc((support&&support.message)||'先不用一个人扛。请把安全放在第一位。')+'</p>'+hot+campus+'<div class="actions"><button class="primary" onclick="dlg.close()">我知道了</button></div>')
+}
+function fail(e){
+  const code=(e&&e.code)||''
+  if(code==='CRISIS_SUPPORT'){supportCard(e.details&&e.details.support);return}
+  if(code==='RATE_LIMITED'){toast2('慢一点，稍后再试一次');return}
+  if(code==='CONTENT_NEEDS_REWRITE'||code==='MAILBOX_BOUNDARY'){modal('换个说法', '<p>'+esc(e.message)+'</p><div class="actions"><button class="primary" onclick="dlg.close()">好</button></div>');return}
+  toast2((e&&e.message)||'出了点问题，稍后再试一次')
+}
+
+// ── 启动 ────────────────────────────────────────────────────────
+async function boot(){
+  try{
+    await ensureSession()
+    await loadSky()
+    await loadInbox()
+    refreshBadge()
+    net.ready=true
+  }catch(e){
+    net.ready=false
+    fail(e)
+  }
+}

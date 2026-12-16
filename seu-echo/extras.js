@@ -1,9 +1,10 @@
 let state={},mouse={},flash,afterRead=false,band,timer
 try{state=JSON.parse(localStorage.getItem('seu.aurora.1'))||{}}catch{}
 const tips=state.tips||{}
-pub.push(...(state.pub||[]));priv.push(...(state.priv||[]))
+net.hidden=state.hiddenMail||[]
+priv.push(...(state.priv||[]))
 function save(){
- try{localStorage.setItem('seu.aurora.1',JSON.stringify({welcome:state.welcome,found,tips,copy:state.copy,pub:pub.filter(x=>x.mine),priv:priv.filter(x=>x.mine)}))}
+ try{localStorage.setItem('seu.aurora.1',JSON.stringify({welcome:state.welcome,found,tips,copy:state.copy,priv:priv.filter(x=>x.mine),hiddenMail:net.hidden}))}
  catch{setTimeout(()=>toast2('本机存储不可用，关闭页面前请另存'),500)}
 }
 function wake(){
@@ -13,7 +14,7 @@ function wake(){
 for(let ev of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(ev,wake,{passive:true})
 wake()
 function menu(){
- modal('星语心声','<button class="row gold" onclick="'+(view===1?'outbox':'listSky')+'()">'+['浏览全部心事','寄出的信','回看全部手记'][view]+'　›</button>'+(view===2?'<button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>本机体验 · 含示例数据 · 未联网</small>')
+ modal('星语心声','<button class="row gold" onclick="'+(view===1?'outbox':'listSky')+'()">'+['浏览全部心事','寄出的信','回看全部手记'][view]+'　›</button>'+(view===1?'<button class="row" onclick="inboxList()">收到的信'+((net.unread||0)?'　·　'+(net.unread>9?'9+':net.unread)+' 未读':'')+'</button>':'')+(view===2?'<button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>'+(net.ready?'已连接校园信箱 · 心事与来信来自同学':'连接不上校园信箱 · 请检查网络后刷新')+'</small>')
 }
 const names=['喜悦','平静','悲伤','焦虑','愤怒','迷茫'],palette=['#ffbf68','#dbeaff','#76bbff','#c799ff','#ff896d','#70e0cc']
 function mood(s,i){
@@ -59,7 +60,7 @@ function heavens(t){
  tip.hidden=!guide
  for(let [i,s] of pub.entries()){
  let [x,y]=skyPoint(s,i),near=Math.hypot(mouse.x-x,mouse.y-y),hover=near<46?1-near/46:0
- const primary=i===0||s.mine&&i===pub.length-1,secondary=[1,2,4,7].includes(i)||i>=12&&i%4===0
+  const primary=i===0||s.latest,secondary=[1,2,4,7].includes(i)||i>=12&&i%4===0
  const rank=primary?1:secondary?.60:.39
  const active=echo?.i===i,u=active?echo.u:0
  const pulse=active?Math.sin(Math.PI*ramp(0,.93,u)):0
@@ -76,6 +77,7 @@ function heavens(t){
  if(a>.2)hit.push({x,y,r:Math.min(44,26*Math.sqrt(zoom)),i})
  if(!i&&guide){let msg=W<370||H<690?'点星读心事':'点这颗星，读一段心事';if(tip.textContent!==msg)tip.textContent=msg;tip.style.left=clamp(x,90,W-90)+'px';tip.style.top=(y+19)+'px';line(x,y,16+2*Math.sin(t*2),16+2*Math.sin(t*2),'#ffdc9c99')}
  }
+ if(!pub.length){g.fillStyle='#ffdfb8';g.font='16px serif';g.textAlign='center';g.fillText('这片夜空还很安静，要写下第一条吗？',W/2,mid)}
  if(flash){let u=(clock()-flash.start)/.34;if(u>1)flash=null;else line(flash.x,flash.y,40*u,40*u,'rgba(255,237,185,'+(1-u)+')')}
  let f=((t+5)%18)/1.45
  if(f<1&&motion){let x=W*(.85-f*.45),y=topY+f*H*.22;let gr=g.createLinearGradient(x,y,x+94,y-48);gr.addColorStop(0,'#ffecd5');gr.addColorStop(1,'#ffd19200');g.save();g.globalAlpha=Math.sin(f*PI);g.strokeStyle=gr;g.beginPath();g.moveTo(x,y);g.lineTo(x+94,y-48);g.stroke();g.restore()}

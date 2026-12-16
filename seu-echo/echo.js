@@ -4,10 +4,15 @@ const ramp=(a,b,t)=>ease(clamp((t-a)/(b-a)))
 function endEcho(){
  echo=null;focusLight=0;document.body.classList.remove('listening');dirty=true
 }
-function resonate(){
+async function resonate(){
  const s=shown[selected],i=selected
+ if(!s||!s.id)return
  afterRead=false;dlg.close();endEcho()
- s.liked=!s.liked
+ let res
+ try{res=await toggleResonate(s.id)}catch(e){fail(e);return}
+ s.liked=!!res.resonated
+ s.count=Number(res.resonanceCount)||0
+ dirty=true
  if(!s.liked){toast2('已收回同感');return}
  if(!motion){toast2('已产生共鸣');return}
  fx=null;flash=null;mouse={};lastTap=null

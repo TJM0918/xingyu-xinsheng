@@ -6,7 +6,9 @@ const mailboxSchema = new mongoose.Schema(
   {
     toId: {
       type: String,
-      required: true,
+      /** 漂流池里的信没有收件人，toId 为空。 */
+      required: false,
+      default: null,
       select: false,
     },
     fromId: {
@@ -29,6 +31,11 @@ const mailboxSchema = new mongoose.Schema(
     isAnonymous: {
       type: Boolean,
       default: true,
+    },
+    /** 是否是投入公共漂流池的信（池中信没有指定收件人，任何人都能捡起）。 */
+    isPool: {
+      type: Boolean,
+      default: false,
     },
     threadId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -63,5 +70,6 @@ const mailboxSchema = new mongoose.Schema(
 mailboxSchema.index({ toId: 1, recipientDeletedAt: 1, createdAt: -1 });
 mailboxSchema.index({ fromId: 1, senderDeletedAt: 1, createdAt: -1 });
 mailboxSchema.index({ threadId: 1, createdAt: 1 });
+mailboxSchema.index({ isPool: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Mailbox", mailboxSchema);

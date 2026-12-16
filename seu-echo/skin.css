@@ -1,6 +1,7 @@
 #lab{background:linear-gradient(#01071899,transparent 25%,transparent 68%,#020917ed 98%)}
 #lab header{padding:calc(var(--safeT) + clamp(9px,2vh,22px)) 4% 0}
 #lab #menu{display:flex;gap:9px;align-items:center;font-size:14px;padding:0 13px;border:1px solid #e4edff33;background:#03122b66}
+#mailBadge{min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#ffcf7a;color:#1b1205;font-size:11px;line-height:17px;text-align:center;letter-spacing:0}
 #menu:before{content:'';width:16px;height:5px;border-block:1px solid #ffdcab}
 #lab .hero{top:max(calc(61px + var(--safeT)),10vh)}
 #lab .hero small{color:#ffdfac;letter-spacing:.26em}

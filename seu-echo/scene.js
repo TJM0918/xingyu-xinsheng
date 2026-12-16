@@ -100,9 +100,11 @@ function mode(k){
  document.body.classList.toggle('journal',k===2)
  if(k===1&&!tips[k]){tips[k]=1;save();toast2('轻点纸船，拆一封信')}
  if(k===2)lakeUI()
-q('#browse').onclick=k===1?outbox:listSky;measure();if(shot)runFilm(shot);chime([392,330,523][k]);tune()
+ q('#browse').onclick=k===1?outbox:listSky;measure();if(shot)runFilm(shot);chime([392,330,523][k]);tune()
+ if(k===0&&Date.now()-net.at>30000)refreshSky(true).catch(()=>{})
+ if(k===1){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
 }
-function aboutLab(){modal('星语心声 · 四时','<p>离线体验版 · 所有初始记录和来信均为虚构示例。心事和手记保存在本机浏览器，未加密。漂流信仅本次有效。星色由本地关键词估算，可自行更改。请勿写入真实隐私。</p><p>鼠标向下滚进入观星，向上滚回湖畔。手机上滑或双击空白天空进入观星，双指或滚轮放大。放大后双击空白复位，点「回到湖畔」退出。轻触纸船拆信。每封示例信只能回一次，寄出的船不会送达真实用户。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
+function aboutLab(){modal('星语心声 · 四时','<p>星海拾语与湖畔漂信会同步到校园信箱：你点亮的心事，其他同学能看到；你投出的纸船，会漂到某个人手里。湖畔拾光里的私密手记只保存在这台设备上，未加密，也不会发给任何人。</p><p>公开的心事和信件请只写自己的感受，不要留下手机号、社交账号，也不要指向具体的人。遇到需要立即帮助的内容，你会看到求助信息，那句话不会被公开。</p><p>鼠标向下滚进入观星，向上滚回湖畔。手机上滑或双击空白天空进入观星，双指或滚轮放大。放大后双击空白复位，点「回到湖畔」退出。轻触纸船拆信，每封信只能回一次。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
 function enter(){q('#opening')?.remove();dirty=true}
 function replay(){try{sessionStorage.removeItem('tide-intro')}catch{}dlg.close();mode(0);document.body.append(intro.cloneNode(true));showIntro()}
 const intro=q('#opening').cloneNode(true)
@@ -183,18 +185,26 @@ function boat(x,y,w,a,t,fold=1){
  halo(0,-31,50,'#fff3ae',.9);dot(0,-32,5,'#fffbe7')
  g.restore()
 }
+// 湖面最多同时漂 6 只纸船；超出的收进「寄出的信」里翻看，避免挤成一团。
+const boatSlots=[[.26,.34,.72],[.76,.50,.8],[.47,.80,1],[.13,.62,.64],[.62,.27,.66],[.88,.74,.58]]
+function boatSlot(i){
+ if(i<boatSlots.length)return boatSlots[i]
+ const u=(i*.618)%1,v=(i*.382)%1
+ return [.12+u*.76,.28+v*.54,.56+(i%3)*.12]
+}
 function boats(t){
  let shoreY=horizon(),h=foot-shoreY,w=Math.min(W*.26,155,h*.50)
- for(let i=0;i<letters.length;i++){
- let x=W*[.26,.76,.47][i]+Math.sin(t*.32+i)*W*.021,y=shoreY+h*[.34,.50,.8][i]+3*Math.sin(t*1.2+i),r=w*[.72,.8,1][i]
+ for(let i=0;i<Math.min(letters.length,6);i++){
+ let [su,sv,sr]=boatSlot(i)
+ let x=W*su+Math.sin(t*.32+i)*W*.021,y=shoreY+h*sv+3*Math.sin(t*1.2+i),r=w*sr
  if(trip?.i===i){let u=ease(clamp((clock()-trip.start)/.58));x=mix(x,W/2,u);y=mix(y,shoreY+h*.6,u);r*=1+u*.7}
  boat(x,y,r,.045*Math.sin(t*1.2+i),t+i)
  hit.push({x,y:y-r*.17,r:Math.max(32,r*.54),i})
  }
- if(!letters.length){g.fillStyle='#ffdfb8';g.font='16px serif';g.textAlign='center';g.fillText('这一趟，信都收完了。',W/2,mid)}
+ if(!letters.length){g.fillStyle='#ffdfb8';g.font='16px serif';g.textAlign='center';g.fillText('湖面上还没有漂来的信。',W/2,mid)}
 }
 // A tilted orbital plane projected with distance-dependent scale.
-function launch(){if(!motion){toast2("已模拟寄出");return}fx={type:'boat',start:clock()};chime(440);toast2('纸船已启程 · 模拟寄出')}
+function launch(){if(!motion){toast2('纸船已投进湖里');return}fx={type:'boat',start:clock()};chime(440);toast2('纸船已投进湖里 · 等一位同学捡起')}
 function effect(s,post){fx={type:view===2?'planet':'star',i:shown.indexOf(s),start:clock(),post};chime(523);moveUntil=clock()+2}
 function effects(t){
  if(!fx)return;let u=clamp((clock()-fx.start)/(fx.type==='boat'?2.65:1.65))
@@ -287,3 +297,11 @@ canvas.onpointerup=e=>{if(film)return;
 canvas.onwheel=e=>{if(film)return;e.preventDefault();if(echo)endEcho();if(view===0)magnify(Math.exp((view===0?1:-1)*clamp(e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?240:1),-260,260)*.001),e.clientX,e.clientY)};canvas.ondblclick=()=>{if(view===2)resetCam()};addEventListener("keydown",e=>{if(e.key==="Escape"&&view===0&&target>1&&!dlg.open)setSky(false)})
 night.onload=()=>dirty=true;dlg.onclose=()=>{dirty=true;measure();if(!view&&afterRead&&!tips.write&&tips.read){tips.write=1;save();toast2("点「写下心事」，留一颗自己的星")}afterRead=false}
 mode(0);keyboard();showIntro();requestAnimationFrame(frame)
+// 页面打开就先去取一次真实的星与信；失败不挡住湖畔，提示后仍可浏览本地手记。
+boot().then(()=>{if(view===1)refreshMail(true).catch(()=>{})})
+// 停在页面上时缓缓刷新，别人的新心事和新纸船会自己出现；有弹层或动画时不打断。
+setInterval(()=>{
+ if(document.hidden||dlg.open||!net.ready||echo||fx)return
+ if(view===0)refreshSky(true).catch(()=>{})
+ else if(view===1){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
+},60000)

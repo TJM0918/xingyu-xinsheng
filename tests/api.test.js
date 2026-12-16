@@ -282,6 +282,192 @@ test("信箱边界：不能发给自己，也不能交换联系方式", async ()
   assert.equal(await Mailbox.countDocuments({}), 0);
 });
 
+test("漂流池：缺省 toId 的信进入公共池，作者自己看不到，也不进收件箱", async () => {
+  const a = await newSession();
+  const b = await newSession();
+
+  const pooled = await a.agent
+    .post("/api/mailbox")
+    .send({ content: "今晚的湖面很安静，我把心事装进瓶子里漂走了。" })
+    .expect(201);
+
+  assert.equal(pooled.body.ok, true);
+  assert.equal(pooled.body.data.isPool, true);
+  assert.equal(pooled.body.data.content, "今晚的湖面很安静，我把心事装进瓶子里漂走了。");
+  assert.equal(pooled.body.data.direction, "sent");
+  assert.equal(pooled.body.data.threadId, pooled.body.meta.threadId);
+
+  const pool = await b.agent.get("/api/mailbox/pool").expect(200);
+  assert.equal(pool.body.data.length, 1);
+  assert.equal(pool.body.data[0].id, pooled.body.data.id);
+  assert.equal(pool.body.data[0].isPool, true);
+  assert.equal(pool.body.data[0].counterpart.label, "匿名同学");
+  assert.equal(pool.body.meta.total, 1);
+  // 池子里不泄露作者的匿名 ID
+  assert.equal(JSON.stringify(pool.body).includes(a.id), false);
+
+  // 作者自己看不到刚投进池子的信
+  const ownPool = await a.agent.get("/api/mailbox/pool").expect(200);
+  assert.equal(ownPool.body.data.length, 0);
+
+  // 池中信不会混进普通收件箱，也不计入未读
+  const inbox = await b.agent.get("/api/mailbox/inbox").expect(200);
+  assert.equal(inbox.body.data.length, 0);
+  const unread = await b.agent.get("/api/mailbox/unread-count").expect(200);
+  assert.equal(unread.body.data.unreadCount, 0);
+});
+
+test("漂流池：读者可以捡起并回信，回信寄回作者本人", async () => {
+  const a = await newSession();
+  const b = await newSession();
+  const c = await newSession();
+
+  const pooled = await a.agent
+    .post("/api/mailbox")
+    .send({ content: "湖边很安静，我把心事装进瓶子里漂走了。" })
+    .expect(201);
+
+  // 读者可以单独打开这封池中信
+  const opened = await b.agent.get(`/api/mailbox/${pooled.body.data.id}`).expect(200);
+  assert.equal(opened.body.data.isPool, true);
+  assert.equal(opened.body.data.direction, "inbox");
+  assert.equal(opened.body.data.content, pooled.body.data.content);
+
+  // POST /api/mailbox/:id/reply
+  const reply = await b.agent
+    .post(`/api/mailbox/${pooled.body.data.id}/reply`)
+    .send({ content: "我捡到你的纸船了，愿你今晚好眠。" })
+    .expect(201);
+  assert.equal(reply.body.data.direction, "sent");
+  assert.equal(reply.body.data.isPool, false);
+  assert.equal(reply.body.data.parentId, pooled.body.data.id);
+  assert.equal(reply.body.data.threadId, pooled.body.data.threadId);
+
+  // 回信寄回作者本人，所以：写回信的人（读者）在“已寄”里看到它，作者在“收件箱”里收到它。
+  const sent = await b.agent.get("/api/mailbox/sent").expect(200);
+  const back = sent.body.data.find((item) => item.id === reply.body.data.id);
+  assert.ok(back, "写信的人应该能在已寄列表里看到回信");
+  assert.equal(back.direction, "sent");
+  assert.match(back.content, /纸船/);
+
+  // 作者也在收件箱里收到这封回信
+  const inbox = await a.agent.get("/api/mailbox/inbox").expect(200);
+  assert.equal(inbox.body.data.length, 1);
+  assert.equal(inbox.body.data[0].id, reply.body.data.id);
+  assert.equal(inbox.body.data[0].direction, "inbox");
+  assert.equal(inbox.body.data[0].isPool, false);
+
+  // 另一种写法：POST /api/mailbox/reply { replyToId }
+  const reply2 = await c.agent
+    .post("/api/mailbox/reply")
+    .send({ replyToId: pooled.body.data.id, content: "同一片湖，我也放了一只瓶子。" })
+    .expect(201);
+  assert.equal(reply2.body.data.parentId, pooled.body.data.id);
+
+  const authorInbox = await a.agent.get("/api/mailbox/inbox").expect(200);
+  assert.equal(authorInbox.body.data.length, 2);
+});
+
+test("漂流池：作者撤回后信不再漂在池子里，读者删除池中信返回 404", async () => {
+  const a = await newSession();
+  const b = await newSession();
+
+  const pooled = await a.agent
+    .post("/api/mailbox")
+    .send({ content: "如果有人捡到这只瓶子，请替我笑一下。" })
+    .expect(201);
+
+  const before = await b.agent.get("/api/mailbox/pool").expect(200);
+  assert.equal(before.body.data.length, 1);
+
+  // 读者不能删除池中信（删除语义属于作者，读者删除会变成“作者撤回”）
+  await b.agent.delete(`/api/mailbox/${pooled.body.data.id}`).expect(404);
+
+  // 作者撤回
+  await a.agent.delete(`/api/mailbox/${pooled.body.data.id}`).expect(200);
+
+  const after = await b.agent.get("/api/mailbox/pool").expect(200);
+  assert.equal(after.body.data.length, 0);
+  assert.equal(after.body.meta.total, 0);
+
+  // 撤回后读者也读不到
+  await b.agent.get(`/api/mailbox/${pooled.body.data.id}`).expect(404);
+});
+
+test("漂流池：池中信可以被标记已读", async () => {
+  const a = await newSession();
+  const b = await newSession();
+
+  const pooled = await a.agent
+    .post("/api/mailbox")
+    .send({ content: "今晚的月亮很圆，我把一句谢谢留在瓶子里。" })
+    .expect(201);
+
+  const marked = await b.agent
+    .patch(`/api/mailbox/${pooled.body.data.id}/read`)
+    .expect(200);
+  assert.equal(marked.body.data.id, pooled.body.data.id);
+  assert.ok(marked.body.data.readAt);
+
+  // 标记后这封信不再是“未读”
+  const pool = await b.agent.get("/api/mailbox/pool").expect(200);
+  assert.equal(pool.body.data[0].isUnread, false);
+});
+
+test("定向寄信的老行为不受漂流池影响", async () => {
+  const a = await newSession();
+  const b = await newSession();
+
+  const sent = await a.agent
+    .post("/api/mailbox")
+    .send({ toId: b.id, content: "定向的老朋友，最近还好吗？", isAnonymous: true })
+    .expect(201);
+  assert.equal(sent.body.data.isPool, false);
+  assert.equal(sent.body.data.direction, "sent");
+
+  // 定向信不进漂流池
+  const pool = await b.agent.get("/api/mailbox/pool").expect(200);
+  assert.equal(pool.body.data.length, 0);
+
+  // 定向信仍然正常到达收件箱
+  const inbox = await b.agent.get("/api/mailbox/inbox").expect(200);
+  assert.equal(inbox.body.data.length, 1);
+  assert.equal(inbox.body.data[0].isPool, false);
+});
+
+test("漂流池：按时间倒序分页，且只收别人的信", async () => {
+  const a = await newSession();
+  const b = await newSession();
+  const c = await newSession();
+
+  const first = await a.agent
+    .post("/api/mailbox")
+    .send({ content: "第一只瓶子，装着今晚的风。" })
+    .expect(201);
+  const second = await c.agent
+    .post("/api/mailbox")
+    .send({ content: "第二只瓶子，装着没说出口的话。" })
+    .expect(201);
+
+  const page1 = await b.agent.get("/api/mailbox/pool?page=1&limit=1").expect(200);
+  assert.equal(page1.body.data.length, 1);
+  assert.equal(page1.body.data[0].id, second.body.data.id);
+  assert.equal(page1.body.meta.page, 1);
+  assert.equal(page1.body.meta.limit, 1);
+  assert.equal(page1.body.meta.total, 2);
+  assert.equal(page1.body.meta.totalPages, 2);
+  assert.equal(page1.body.meta.hasMore, true);
+
+  const page2 = await b.agent.get("/api/mailbox/pool?page=2&limit=1").expect(200);
+  assert.equal(page2.body.data.length, 1);
+  assert.equal(page2.body.data[0].id, first.body.data.id);
+  assert.equal(page2.body.meta.hasMore, false);
+
+  // limit 上限沿用 50；池子忽略 unread 之类的多余参数而不是报错
+  await b.agent.get("/api/mailbox/pool?limit=51").expect(400);
+  await b.agent.get("/api/mailbox/pool?unread=true").expect(200);
+});
+
 test("统计：每日/每周/实时只统计已公开树洞", async () => {
   const a = await newSession();
   await createPublic(a.agent, {

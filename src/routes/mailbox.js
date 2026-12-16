@@ -8,6 +8,7 @@ const {
   replyMailboxBodySchema,
   replyByBodySchema,
   mailboxListSchema,
+  mailboxPoolListSchema,
   mailboxIdSchema,
   mailboxThreadParamsSchema,
 } = require("../validators/schemas");
@@ -32,6 +33,12 @@ router.get(
   "/sent",
   validate(mailboxListSchema, "query"),
   asyncHandler(controller.listSent)
+);
+// 漂流池：公共信箱。必须注册在 /:id 之前，否则 "pool" 会被当成信件 ID。
+router.get(
+  "/pool",
+  validate(mailboxPoolListSchema, "query"),
+  asyncHandler(controller.listPool)
 );
 router.get("/unread-count", asyncHandler(controller.unreadCount));
 

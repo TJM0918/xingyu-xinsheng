@@ -29,6 +29,8 @@ function serializeMailbox(doc, { direction }) {
     id: String(raw._id),
     content: raw.content,
     isAnonymous: Boolean(raw.isAnonymous),
+    /** 是否是公共漂流池里的信：前端用它区分“定向信”与“池中信”。 */
+    isPool: Boolean(raw.isPool),
     direction,
     counterpart,
     threadId: String(raw.threadId),

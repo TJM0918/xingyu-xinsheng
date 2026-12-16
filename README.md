@@ -30,6 +30,7 @@
 ### 匿名信箱
 
 - 给指定匿名 ID 写信，正文最大 300 字。
+- 不带 `toId` 发信 = 投入**公共漂流池**（`isPool:true`）：没有收件人，任何非作者的同学都能捡起阅读并回信，回信寄回原信作者。
 - 收件箱、发件箱、未读数、已读、回复、删除。
 - 支持 `POST /api/mailbox/reply`（`replyToId + content`）和 `POST /api/mailbox/:id/reply` 两种回复写法。
 - 只允许回复自己收到的信，形成“收信人回复 → 原发信人成为收信人”的轮流关系，避免单向连续轰炸。
@@ -58,8 +59,11 @@
 
 ```text
 .
-├─ index.html                   # 新版前端「湖畔拾光」单文件页（后端默认托管在 /）
-├─ seu-echo                     # 新版前端源码；python3 build.py 可重建 index.html
+├─ index.html                   # 新版前端「湖畔拾光」单文件页（构建产物，后端默认托管在 /）
+├─ seu-echo                     # 新版前端源码；python3 build.py 同时重建 SEU-Echo.html 与根目录 index.html
+│  ├─ api.js                    # 前端 API 客户端：匿名会话、接口调用、错误码 → 提示 / 危机卡片
+│  ├─ layout.html               # 页面骨架（含页面级 CSP，已放开 connect-src）
+│  └─ build.py                  # 打包脚本（纯 Python 3 标准库，无第三方依赖）
 ├─ src
 │  ├─ app.js                    # Express 应用装配
 │  ├─ server.js                 # 启动 / 优雅退出
@@ -366,6 +370,7 @@ Content-Type: application/json
 - `toId` 为接收者匿名 UUID。
 - 正文 1~300 字。
 - 不能发给自己。
+- 不带 `toId` 时这封信进入**公共漂流池**（`isPool:true`，一律匿名），见 7.5。
 - 含手机号/微信/QQ/邮箱、“加我”等内容会返回 `422 MAILBOX_BOUNDARY`。
 - 接收者回复时，系统按原线程把信发给原发送者。
 
@@ -387,7 +392,7 @@ POST /api/mailbox/:id/reply      # { "content": "..." }
 DELETE /api/mailbox/:id
 ```
 
-- 只有收信人能回复某封信；原发送人收到回复后成为该回复的收信人，可继续回复。
+- 只有收信人能回复某封信（漂流池里的信例外：任何非作者都能回，回信寄回原作者）；原发送人收到回复后成为该回复的收信人，可继续回复。
 - 删除是“按参与方软删除”：收件人删除后自己的收件箱不再出现；双方都删除后文档会被物理删除。
 - 返回中只有稳定化名，没有原始 `anonymousId`。
 
@@ -398,6 +403,18 @@ GET /api/mailbox/threads/:threadId?page=1&limit=50
 ```
 
 返回该线程中当前用户可见的消息；读取后自动把收件消息标为已读。
+
+### 7.5 漂流池（公共信箱）
+
+```http
+POST /api/mailbox                       # 不带 toId → 进漂流池
+GET  /api/mailbox/pool?page=1&limit=20
+```
+
+- 池中信 `isPool:true`、`toId:null`，作者在 `GET /api/mailbox/pool` 里看不到自己刚投的信。
+- 任何非作者都能捡起阅读，并用 `POST /api/mailbox/:id/reply { content }` 回信；回信直接寄回原信作者。
+- `GET /api/mailbox/pool` 按 `createdAt` 倒序，`meta` 里带分页信息。
+- 作者删除（`DELETE /api/mailbox/:id`）后，这封信不再漂在池子里。
 
 ---
 
@@ -578,9 +595,11 @@ Content-Type: application/json
 
 ## 11. 前端接入
 
-当前首页是新版「湖畔拾光」单文件页（`index.html`，源码在 `seu-echo/`），它还是**离线演示版**：公开内容、共鸣与漂流信都是页面内模拟，暂未调用下面的接口；示例信件与初始记录均为虚构。手记与收藏存在浏览器 localStorage（`seu.aurora.1`），未加密，请勿写入真实隐私。
+当前首页是新版「湖畔拾光」单文件页（`index.html`，源码在 `seu-echo/`），**已经接通后端**：星海拾语（公开心事）与湖畔漂信（纸信）都直接调用下面的接口，同源部署、靠 `HttpOnly` Cookie 携带匿名身份；湖畔拾光（私密手记）仍然只存在本机，不联网。手记与收藏存在浏览器 localStorage（`seu.aurora.1`），未加密，请勿写入真实隐私。
 
-后端接口全部保留可用，接入新前端时按下面的契约对接即可。树洞发布时，前端可先静默调用 `/api/analyze` 得到 `emotion` / `intensity`，只用于决定星点落点，不向用户展示分析结果。核心接口如下：
+数据存在服务端意味着：心事和信不再只在这一台电脑里——关掉服务、刷新页面，只要匿名 Cookie 还在，它们都还在。但匿名身份就是 Cookie 里的一个 UUID（见第 4 节）：换浏览器、换设备默认会拿到新的匿名身份，看到的是一片新的空星空，原来的心事和信需要用原来的 `X-Anonymous-Id` 才取得回来。私密手记则相反，它只留在原来那台电脑的浏览器里，换浏览器就没了。
+
+页面里的接口调用统一收在 `seu-echo/api.js`（匿名会话、错误码 → 提示 / 危机卡片的映射都在这里）。树洞发布时，前端会先静默调用 `/api/analyze` 拿到 `polarity` / `valence` / `arousal`，折算成 `emotion` / `intensity` 后再随树洞提交；分析结果只用于决定星点落点，不向用户展示。核心接口如下：
 
 ```js
 POST /api/analyze
@@ -619,6 +638,13 @@ await fetch("http://localhost:3000/api/treeholes", {
 });
 ```
 
+现在页面实际调用的接口：
+
+- **星海拾语**：打开时 `GET /api/stats/realtime?limit=100` 一把拉齐公开心事（`data.stars[]`，每项含 `id` / `content` / `valence` / `arousal` / `dominantEmotion` / `resonanceCount` / `resonated` / `isMine` / `isLatestMine` / `sceneTagLabel` / `campusLocationLabel` / `publishAt` / `createdAt`）；发布走 `POST /api/analyze` → `POST /api/treeholes`（`isPublic:true`、`mode:'public'`、`sceneTag:'other'`）；「我也有同感」走 `POST /api/treeholes/:id/resonate`（切换式，再点一次取消）；删除自己的心事走 `DELETE /api/treeholes/:id`。
+- **湖畔漂信**：寄出的纸信一律进公共漂流池 —— `POST /api/mailbox` **不带 `toId`** 时 `isPool:true`，任何同学都可能捡到；捡信用 `GET /api/mailbox/pool`；回信 `POST /api/mailbox/:id/reply`，回信寄回原信作者；作者用 `GET /api/mailbox/inbox` 收信（`meta.unreadCount` 做菜单角标），用 `GET /api/mailbox/sent` 看自己投出的信，用 `PATCH /api/mailbox/:id/read` 标记已读。
+- **风控仍然生效**：公开内容含手机号、挂人、攻击 → `422 CONTENT_NEEDS_REWRITE`；信件含联系方式 → `422 MAILBOX_BOUNDARY`；危机表达 → `422 CRISIS_SUPPORT`，页面会弹出求助卡片。
+- **限流**：发布心事、点共鸣、删心事共用 write 档 30 次 / 10 分钟；寄信与回信共用 mail 档 20 次 / 小时；全局限流 300 次 / 15 分钟。
+
 前端需要处理的几个产品规则：
 
 - 私密模式展示 `comfort`，不要展示 `isPublic` 开关之外的“AI 分析报告”。
@@ -644,7 +670,7 @@ await fetch("http://localhost:3000/api/treeholes", {
 - [ ] 每周检查 `ModerationLog` 体量与 TTL 索引
 - [ ] 对公开池做人工抽查；规则不能替代审核
 - [ ] 若启用 LLM，完成第三方数据处理告知与校内合规确认
-- [ ] 服务端为单文件前端关闭了 CSP；新版前端自带页面级 CSP（`default-src 'none'`），一旦接入后端 API，需为 `connect-src` 放开同源
+- [ ] 服务端为单文件前端关闭了 CSP；新版前端自带页面级 CSP（`default-src 'none'` + `connect-src 'self'`）。同源部署不用改；若把页面挪到别的域名/端口，记得同步放开对应的 `connect-src`
 - [ ] 明确“非心理咨询”声明，并把支持资源放在固定入口
 - [ ] 备份策略与删除策略一致：删除树洞会硬删正文与共鸣，审计只留哈希
 

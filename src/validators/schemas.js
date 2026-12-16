@@ -132,7 +132,14 @@ const treeholeIdSchema = z.object({
 });
 
 const sendMailboxSchema = z.object({
-  toId: uuidSchema,
+  /**
+   * 缺省 toId 表示“投入公共漂流池”，由任何人都能捡起。
+   * 保留 UUID 格式校验；空串按“没填收件人”处理，避免前端发 toId:"" 时整单 400。
+   */
+  toId: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    uuidSchema.optional()
+  ),
   content: z
     .string({ error: "信件内容必须是文本" })
     .trim()
@@ -156,6 +163,11 @@ const replyByBodySchema = replyMailboxBodySchema.extend({
 const mailboxListSchema = z.object({
   ...paginationShape,
   unread: booleanFromForm.optional(),
+});
+
+/** 漂流池列表：沿用信箱列表的 page/limit 分页，池子里没有“未读”概念。 */
+const mailboxPoolListSchema = z.object({
+  ...paginationShape,
 });
 
 const mailboxIdSchema = z.object({
@@ -206,6 +218,7 @@ module.exports = {
   replyMailboxBodySchema,
   replyByBodySchema,
   mailboxListSchema,
+  mailboxPoolListSchema,
   mailboxIdSchema,
   mailboxThreadParamsSchema,
   dailyStatsSchema,
