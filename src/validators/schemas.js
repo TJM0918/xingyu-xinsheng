@@ -62,14 +62,19 @@ const createTreeholeSchema = z
       .trim()
       .min(1, "树洞内容不能为空")
       .max(500, "树洞内容不能超过 500 字"),
-    emotion: z.enum(EMOTIONS, {
-      error: "情绪类型必须是 positive、negative 或 neutral",
-    }),
+    // 情绪与强度都可以省略：省略时由服务端的情绪分析给出，
+    // 省掉前端"先 analyze 再发布"那一趟往返（模型模式下就是两次调用）。
+    emotion: z
+      .enum(EMOTIONS, {
+        error: "情绪类型必须是 positive、negative 或 neutral",
+      })
+      .optional(),
     intensity: z.coerce
       .number({ error: "情绪强度必须是数字" })
       .int("情绪强度必须是 1~10 的整数")
       .min(1, "情绪强度不能小于 1")
-      .max(10, "情绪强度不能大于 10"),
+      .max(10, "情绪强度不能大于 10")
+      .optional(),
     isPublic: booleanFromForm.default(false),
     /** 便捷字段：传入后优先于 isPublic。 */
     mode: z.enum(["private", "public"], { error: "mode 必须是 private 或 public" }).optional(),

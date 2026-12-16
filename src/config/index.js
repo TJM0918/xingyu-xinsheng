@@ -100,6 +100,18 @@ const config = Object.freeze({
     model: llmModel,
     timeoutMs: readInt("LLM_TIMEOUT_MS", 12000, { min: 1500, max: 30000 }),
   }),
+  /**
+   * 情绪分析由谁来做。
+   * auto   —— 配了 LLM 就让模型判情绪，词表降级为「危机拦截 + 兜底」；
+   * lexicon —— 强制只用本地词表（离线、批量回填、或不想把正文发给模型时）。
+   * 注意：无论哪种模式，危机（risk.level === 2）都由本地规则判定，模型无权放行。
+   */
+  analyzer: Object.freeze({
+    mode: ["auto", "lexicon"].includes(String(process.env.ANALYZER_MODE || "").toLowerCase())
+      ? String(process.env.ANALYZER_MODE).toLowerCase()
+      : "auto",
+    llmTimeoutMs: readInt("LLM_ANALYZE_TIMEOUT_MS", 4000, { min: 1000, max: 20000 }),
+  }),
   support: Object.freeze({
     campusName: process.env.CAMPUS_COUNSELING_NAME || "东南大学心理健康教育中心",
     campusPhone: process.env.CAMPUS_COUNSELING_PHONE || "025-52090277",

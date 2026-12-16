@@ -431,14 +431,11 @@ async function loadSky(){
   return pub.length
 }
 
-// 发布一条公开心事。发布前先让服务端判一次情绪：危机内容在这一步就被拦下。
+// 发布一条公开心事。情绪与强度由服务端分析给出，这里只发正文 ——
+// 配了模型时少一次往返（否则会为了拿 emotion/intensity 先调一次 /api/analyze）。
+// 危机内容由服务端直接返回 422 CRISIS_SUPPORT，交给 fail() 弹求助卡片。
 async function publishWish(text,place){
-  const probe=await api('/api/analyze',{method:'POST',body:{text}})
-  const d=probe.data||{}
-  if(d.risk&&d.risk.level===2)throw new ApiError('CRISIS_SUPPORT',d.summary||'这句话没有被公开',{support:d.support})
-  const emotion=d.polarity||'neutral'
-  const intensity=Math.max(1,Math.min(10,Math.round(1+9*(.55*Math.abs(d.valence||0)+.45*(d.arousal||.5)))))
-  const p=await api('/api/treeholes',{method:'POST',body:{content:text,emotion,intensity,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'}})
+  const p=await api('/api/treeholes',{method:'POST',body:{content:text,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'}})
   return p.data
 }
 async function toggleResonate(id){

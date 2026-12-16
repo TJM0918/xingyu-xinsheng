@@ -1,11 +1,12 @@
 "use strict";
 
 const config = require("../config");
-const { analyzeText } = require("../services/analyzer");
+const { analyzeSmart } = require("../services/llmAnalyzer");
 
-function analyze(req, res) {
+async function analyze(req, res) {
   const started = process.hrtime.bigint();
-  const data = analyzeText(req.validated.body.text);
+  // 配了 LLM 就让模型判情绪；危机等级仍由本地规则给出，模型无权放行
+  const data = await analyzeSmart(req.validated.body.text);
   const latencyMs = Number(process.hrtime.bigint() - started) / 1e6;
 
   // 与现有前端契约保持一致：payload.data + payload.meta.mode。
@@ -13,7 +14,8 @@ function analyze(req, res) {
     ok: true,
     data,
     meta: {
-      mode: "local",
+      mode: data.provider === "llm" ? "llm" : "local",
+      provider: data.provider,
       latency_ms: Math.round(latencyMs * 10) / 10,
       version: config.version,
       persisted: false,

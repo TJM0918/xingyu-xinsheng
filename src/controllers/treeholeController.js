@@ -5,7 +5,8 @@ const Resonance = require("../models/Resonance");
 const { enforceContent } = require("../services/moderation");
 const { recordModerationEvent } = require("../services/audit");
 const { generateComfort } = require("../services/comfort");
-const { analyzeText, ANALYZER_VERSION, withSpread } = require("../services/analyzer");
+const { ANALYZER_VERSION, withSpread } = require("../services/analyzer");
+const { analyzeSmart } = require("../services/llmAnalyzer");
 const { serializeTreehole } = require("../serializers/treehole");
 const { AppError } = require("../utils/errors");
 const { parseDateInput } = require("../utils/date");
@@ -69,16 +70,25 @@ async function createTreehole(req, res) {
       ? parseDateInput(body.publishAt, "公开时间")
       : new Date();
 
+  // 情绪由模型判（配了 LLM 时），危机等级仍由本地规则给出。
+  // 前端可以不传 emotion / intensity —— 那样就完全以这次分析为准，
+  // 不必先调一次 /api/analyze 再发布（模型模式下那是两次调用）。
+  const analysis = await analyzeSmart(body.content);
+  const emotion = body.emotion || analysis.polarity;
+  const intensity =
+    body.intensity ??
+    Math.max(1, Math.min(10, Math.round(1 + 9 * (0.55 * Math.abs(analysis.valence) + 0.45 * analysis.arousal))));
+
   const doc = new Treehole({
     content: body.content,
-    emotion: body.emotion,
-    intensity: body.intensity,
+    emotion,
+    intensity,
     isPublic,
     anonymousId: req.anonymousId,
     sceneTag: body.sceneTag,
     campusLocation: body.campusLocation,
     publishAt,
-    analysis: toStoredAnalysis(withSpread(body.content, analyzeText(body.content))),
+    analysis: toStoredAnalysis(withSpread(body.content, analysis)),
     resonanceCount: 0,
     status: "active",
   });
@@ -86,8 +96,8 @@ async function createTreehole(req, res) {
   if (!isPublic) {
     doc.comfort = await generateComfort({
       content: body.content,
-      emotion: body.emotion,
-      intensity: body.intensity,
+      emotion,
+      intensity,
       sceneTag: body.sceneTag,
       riskLevel: inspection.risk.level,
     });

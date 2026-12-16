@@ -475,7 +475,7 @@ http://localhost:3000/
 
 | 场景 | 联网吗 | 数据从哪来 |
 | --- | --- | --- |
-| 星海拾语（公开心事） | **联网** | 读：`GET /api/stats/realtime`；发布：`POST /api/analyze` → `POST /api/treeholes`；共鸣：`POST /api/treeholes/:id/resonate` |
+| 星海拾语（公开心事） | **联网** | 读：`GET /api/stats/realtime`；发布：`POST /api/treeholes`（情绪与强度由服务端分析补齐）；共鸣：`POST /api/treeholes/:id/resonate` |
 | 湖畔漂信（纸信） | **联网** | 捡信：`GET /api/mailbox/pool`；寄信：`POST /api/mailbox`；回信：`POST /api/mailbox/:id/reply`；收信：`GET /api/mailbox/inbox`；发件箱：`GET /api/mailbox/sent` |
 | 湖畔拾光（私密手记） | **默认不联网** | 只写浏览器 localStorage 的 `seu.aurora.1`；只有「心情色调 = 自动」时会把正文发一次 `POST /api/analyze`（只算不存，不落库） |
 
@@ -571,7 +571,7 @@ python3 build.py
 | --- | --- | --- |
 | 打开页面认身份 | `ensureSession()` | `GET /api/session` |
 | 加载星空 | `loadSky()` | `GET /api/stats/realtime?limit=100` |
-| 发布心事 | `publishWish()` | 先 `POST /api/analyze`，再 `POST /api/treeholes` |
+| 发布心事 | `publishWish()` | `POST /api/treeholes`（只发正文，`emotion` / `intensity` 由服务端分析给出） |
 | 点「我也有同感」 | `toggleResonate()` | `POST /api/treeholes/:id/resonate`（切换式） |
 | 删除自己的心事 | `removeTreehole()` | `DELETE /api/treeholes/:id` |
 | 湖面上的纸船 | `loadPool()` | `GET /api/mailbox/pool?limit=12` |
@@ -581,7 +581,11 @@ python3 build.py
 | 「寄出的信」 | `loadSent()` | `GET /api/mailbox/sent?limit=30` |
 | 打开一封回信 | `markMailRead()` | `PATCH /api/mailbox/:id/read` |
 
-发布心事的具体顺序是：先把正文发给 `POST /api/analyze` —— 如果是危机表达（`risk.level === 2`），直接抛 `CRISIS_SUPPORT`，**这一条不会发出去**；否则取 `polarity` 当 `emotion`，用 `valence` / `arousal` 折算成 1~10 的 `intensity`，再 `POST /api/treeholes`，固定 `isPublic: true`、`mode: 'public'`、`sceneTag: 'other'`，并带上 `campusLocation`。
+发布心事只发一次请求：`POST /api/treeholes`，固定 `isPublic: true`、`mode: 'public'`、`sceneTag: 'other'`，并带上 `campusLocation`。
+
+`emotion` 和 `intensity` **不用前端算**——服务端这次分析完会自己补上（这两个字段现在是可选的）。以前是先调 `/api/analyze` 拿 `polarity` 和 `valence`/`arousal` 折成 `intensity` 再发布，等于一条心事走两趟；配了模型时就是两次计费。现在合并成一次。
+
+危机表达由服务端直接返回 `422 CRISIS_SUPPORT`，页面会在 `fail()` 里弹求助卡片，**这一条不会发出去**。
 
 **第三件：CSP 已经配好了**
 

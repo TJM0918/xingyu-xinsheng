@@ -551,3 +551,22 @@ test("根路径托管现有前端，未知 API 返回 JSON 404", async () => {
   assert.equal(missing.body.error.code, "ROUTE_NOT_FOUND");
   assert.ok(missing.body.requestId);
 });
+
+test("发布时可以省略 emotion / intensity，由服务端分析补齐", async () => {
+  const { agent } = await newSession();
+
+  // 前端不再先调 /api/analyze 再发布：少一次往返，模型模式下少一次计费
+  const res = await agent
+    .post("/api/treeholes")
+    .send({ content: "明明是我做的，功劳全被他拿走了", isPublic: true, mode: "public" })
+    .expect(201);
+
+  assert.ok(["positive", "negative", "neutral"].includes(res.body.data.emotion));
+  assert.ok(
+    Number.isInteger(res.body.data.intensity) && res.body.data.intensity >= 1 && res.body.data.intensity <= 10,
+    "强度要落在 1~10"
+  );
+  assert.equal(typeof res.body.data.valence, "number");
+  assert.equal(typeof res.body.data.arousal, "number");
+  assert.equal(typeof res.body.data.dominantEmotion, "string");
+});
