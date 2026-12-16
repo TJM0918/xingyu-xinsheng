@@ -36,6 +36,11 @@ services:
       - key: CORS_ORIGINS
         value: ""
 
+      # 首页托管哪个文件：index.html 是新版「湖畔拾光」；
+      # 改成 ./52-完整体-大字(1).html 即可一键回滚旧版星空页
+      - key: FRONTEND_FILE
+        value: ./index.html
+
       # ── 可选：外部服务（OpenAI 兼容接口）────────────────────────────
       # 三项同时存在才会启用；只填 API_KEY 时走本地安全模板，不影响接口可用性。
       # 值在 Render 控制台粘贴，绝不入库。

@@ -1,0 +1,289 @@
+let cursor=0,focusPlanet=-1,view=-1,idx=0,toastTimer,selected=0,shown=[],filterPlace='',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const canvas=q('#world'),g=canvas.getContext('2d',{alpha:false}),PI=Math.PI,TAU=2*PI,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,ease=x=>x*x*(3-2*x),clock=()=>performance.now()/1000
+let W,H,D,topY,foot,mid,wide,hit=[],dirty=true,time=0,last=0,moveUntil=0,angle=.12,tilt=.45,zoom=1,px=0,py=0,fx=null,transit=null,solar=0,depth=0,trip=null,seed=7521
+const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const dust=Array.from({length:570},()=>[rnd(),rnd(),rnd(),rnd()*TAU])
+const ripple=Array.from({length:140},()=>[rnd(),rnd(),rnd()*TAU,rnd()])
+function measure(){
+ if(W!==innerWidth||H!==innerHeight){stopFilm();lakeCache=previous=null}
+ W=innerWidth;H=innerHeight;wide=W>H&&H<511;D=Math.min(devicePixelRatio||1,W<780?1.85:1.6,Math.sqrt(3600000/(W*H)))
+ if(canvas.width!==Math.round(W*D)||canvas.height!==Math.round(H*D)){canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);canvas.style.width=W+'px';canvas.style.height=H+'px';g.setTransform(D,0,0,D,0,0)}
+ const hero=q('.hero'),bottom=q('.bottom');if(!hero)return
+ qTop=q("#lab header").offsetHeight;topY=Math.max(hero.offsetTop+hero.offsetHeight,q('#lab header').offsetHeight)+14;foot=bottom.offsetTop-12;mid=(topY+foot)/2;dirty=true;clampPan()
+}
+function keyboard(){let v=window.visualViewport;dlg.style.setProperty('--kb',Math.max(0,innerHeight-(v?.height||innerHeight)-(v?.offsetTop||0))+'px')}
+window.visualViewport?.addEventListener('resize',keyboard);window.visualViewport?.addEventListener('scroll',keyboard)
+addEventListener('resize',()=>{keyboard();measure()});document.fonts.ready.then(measure)
+let exploring=false,lift=0,animLift=null,lastTap=null
+// One scalar drives the horizon, field of view and controls.
+let target=1
+function interfaceAt(f){
+ const alpha=1-ease(clamp((f-.09)/.42))
+ const el=q('#lab')
+ el.style.setProperty('--ui',alpha)
+ el.style.setProperty('--back',ease(clamp((f-.33)/.30)))
+ document.body.classList.toggle('exploring',alpha<.15)
+ q('#returnSky').hidden=f<.34
+ exploring=f>=.5
+ if(exploring&&!tips.sky){tips.sky=1;save();toast2(matchMedia('(pointer:coarse)').matches?'单指拖动 · 双指缩放':'拖动探索 · 滚轮缩放')}
+}
+function setSky(on,instant=false){
+ if(view!==0)return
+ lastTap=null
+ target=on?1.8:1
+ animLift={button:true,start:clock(),from:zoom,x:px,y:py}
+ if(instant||!motion){zoom=target;lift=+on;px=py=0;animLift=null;interfaceAt(lift)}
+ dirty=true
+}
+function extent(){
+ const b=limits(),scale=skyScale()*(.808+.192*lift)
+ return {x:b.left+b.w/2,y:b.upper+b.h/2,w:b.w*scale,h:b.h*scale}
+}
+function skyScale(){return 1+.11*clamp((zoom-1)/.2)*(1-lift)+Math.max(0,zoom-1.8)*1.3}
+function stepSky(now){
+ const a=animLift,old=extent()
+ if(a.button){
+  const u=motion?ease(clamp((now-a.start)/.83)):1
+  zoom=mix(a.from,target,u);px=a.x*(1-u);py=a.y*(1-u)
+  if(u===1)zoom=target
+ }else{
+  const dt=clamp(now-a.tick,.001,.048);a.tick=now
+  const d=target-zoom
+  zoom+=motion?Math.sign(d)*Math.min(Math.abs(d)*(1-Math.exp(-dt*12)),dt*1.68):d
+  if(Math.abs(target-zoom)<.001)zoom=target
+ }
+ lift=zoom<1.2?.052*ease(clamp((zoom-1)/.2)):.052+.948*ease(clamp((zoom-1.2)/.6))
+ interfaceAt(lift)
+ if(!a.button){
+  const b=extent()
+  px=a.x-b.x-(a.x-old.x-px)*b.w/old.w
+  py=a.y-b.y-(a.y-old.y-py)*b.h/old.h
+  clampPan()
+ }
+ if(zoom===target&&(!a.button||!motion||now-a.start>=.83)){
+  animLift=null
+  if(zoom===1)px=py=0
+ }
+ dirty=true
+}
+function limits(){
+ const margin=wide?30:Math.max(26,W*.065)
+ const left=mix(margin,28,lift),right=W-28
+ const upper=mix(topY+10,Math.max(35,qTop+18),lift)
+ const lower=Math.max(upper+20,Math.min(horizon()*.805-6,mix(foot-20,H-(wide?80:152),lift)))
+ return {left,right,upper,lower,w:right-left,h:lower-upper}
+}
+function clampPan(release=false){
+ if(view!==0)return
+ const box=limits()
+ const z=skyScale()*(.808+.192*lift)
+ const margin=.5*Math.abs(z-1)+.08*lift
+ px=clamp(px,-box.w*margin,box.w*margin)
+ py=clamp(py,-box.h*margin,box.h*margin)
+}
+let qTop=60
+function resetCam(){zoom=1;px=py=0;angle=.12;tilt=.62;dirty=true}
+function mode(k){
+ endEcho();const shot=beginFilm(k)
+
+ if(view===0)setSky(false,true);lift=0;animLift=null;const change=k!==view,prev=view;view=k;dlg.close();filterPlace='';shown=k===0?pub:k===2?priv:[]
+ resetCam();cursor=priv.length-1;focusPlanet=-1
+ if(change){fx=null;trip=null;hit=[];clearTimeout(toastTimer);q('.note').style.opacity=0}
+ const to=k===1?1:0,up=k===2?1:0
+ if(change&&prev>=0&&motion&&!shot&&prev!==2&&k!==2)transit={start:clock(),depth,solar,to,up}
+ else if(change){depth=to;solar=up;transit=null}
+ document.querySelectorAll('#lab nav button').forEach((b,i)=>{b.classList.toggle('active',i===k);b.setAttribute('aria-pressed',i===k)})
+ q('nav').style.setProperty('--at',k*100+'%')
+ const title=['今晚，过得怎么样？','有一封信，随波而来','留一点时间给自己'][k]
+ ui.innerHTML='<div class="hero"><small>'+['九龙湖星夜','湖心邮局','九龙湖'][k]+'</small><h1>'+title+'</h1></div><div class="bottom"><div class="group"><button hidden id="browse"></button><button class="primary" onclick="compose()">'+['✧　写下心事','✧　寄一封信','＋　写篇手记'][k]+'</button></div></div>'
+ q('#tip').hidden=true;mouse={};flash=null
+ document.body.classList.toggle('journal',k===2)
+ if(k===1&&!tips[k]){tips[k]=1;save();toast2('轻点纸船，拆一封信')}
+ if(k===2)lakeUI()
+q('#browse').onclick=k===1?outbox:listSky;measure();if(shot)runFilm(shot);chime([392,330,523][k]);tune()
+}
+function aboutLab(){modal('星语心声 · 四时','<p>离线体验版 · 所有初始记录和来信均为虚构示例。心事和手记保存在本机浏览器，未加密。漂流信仅本次有效。星色由本地关键词估算，可自行更改。请勿写入真实隐私。</p><p>鼠标向下滚进入观星，向上滚回湖畔。手机上滑或双击空白天空进入观星，双指或滚轮放大。放大后双击空白复位，点「回到湖畔」退出。轻触纸船拆信。每封示例信只能回一次，寄出的船不会送达真实用户。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
+function enter(){q('#opening')?.remove();dirty=true}
+function replay(){try{sessionStorage.removeItem('tide-intro')}catch{}dlg.close();mode(0);document.body.append(intro.cloneNode(true));showIntro()}
+const intro=q('#opening').cloneNode(true)
+function showIntro(){const el=q('#opening');if(!motion){enter();return}try{if(sessionStorage.getItem('tide-intro')){enter();return}sessionStorage.setItem('tide-intro','1')}catch{}setTimeout(()=>el.remove(),4560)}
+// Ambient sound is generated locally after a user gesture.
+let audio,master,waves,tone,soundOn=false
+function audioToggle(){
+ try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.gain.value=0;master.connect(audio.destination)
+ const buffer=audio.createBuffer(1,3*audio.sampleRate,audio.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ const src=audio.createBufferSource();src.buffer=buffer;src.loop=true;waves=audio.createBiquadFilter();waves.type='lowpass';src.connect(waves);waves.connect(master);src.start()
+ const mod=audio.createOscillator(),amp=audio.createGain();mod.frequency.value=.13;amp.gain.value=75;mod.connect(amp);amp.connect(waves.frequency);mod.start()
+ tone=audio.createGain();tone.connect(master);for(let f of [130.81,196,261.8]){let o=audio.createOscillator();o.frequency.value=f;o.connect(tone);o.start()}}
+ audio.resume();soundOn=!soundOn;tune();chime(659);q("#sound").textContent=soundOn?'♫　有声':'♫　静音'}catch{toast2('当前浏览器无法使用声音')}}
+function tune(){if(!audio)return;const t=audio.currentTime;waves.frequency.setTargetAtTime([360,710,120][view],t,.5);tone.gain.setTargetAtTime([.036,.019,.054][view],t,.5);master.gain.setTargetAtTime(soundOn&&!document.hidden?.23:0,t,.18)}
+function chime(f){if(!soundOn)return;let t=audio.currentTime;for(let ratio of [1,1.5]){let o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f*ratio;v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.17/ratio,t+.04);v.gain.exponentialRampToValueAtTime(.0001,t+1.6);o.connect(v);v.connect(master);o.start();o.stop(t+1.7)}}
+document.addEventListener('visibilitychange',()=>{tune();dirty=true})
+const cache={}
+function halo(x,y,r,c,alpha=1){
+ if(!cache[c]){let b=document.createElement('canvas');b.width=b.height=160;let a=b.getContext('2d'),l=a.createRadialGradient(80,80,0,80,80,80);l.addColorStop(0,c);l.addColorStop(.19,c+'79');l.addColorStop(.55,c+'21');l.addColorStop(1,c+'00');a.fillStyle=l;a.fillRect(0,0,160,160);cache[c]=b}
+ g.globalAlpha=clamp(alpha);g.drawImage(cache[c],x-r,y-r,r*2,r*2);g.globalAlpha=1
+}
+function line(x,y,rx,ry,c,width=1,s=0,e=TAU){g.beginPath();g.ellipse(x,y,rx,ry,0,s,e);g.strokeStyle=c;g.lineWidth=width;g.stroke()}
+function dot(x,y,r,c){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=c;g.fill()}
+function horizon(){return mix(mix(Math.min(foot-18,H*.72),topY+(foot-topY)*.203,depth)+solar*H*.94,H*1.22,lift)-(echo&&!echo.sky?focusLight*Math.max(0,Math.min(foot-18,H*.72)-H*.572):0)}
+function shore(t){
+ let y=horizon(),sw=night.width,sh=night.height*.837,dh=Math.max(H*.73,y)*1.03,dw=Math.max(W+26,dh*1.34),dx=clamp(W*.64-dw*.66+(view===0?px*.11:0),W-dw+3,-3)
+ if(!sw)return
+ g.drawImage(night,0,0,sw,sh,dx,y-dh,dw,dh+1)
+ if(view===0){g.fillStyle='rgba(1,10,26,'+(.23+focusLight*.45)+')';g.fillRect(0,0,W,Math.min(y,H))}
+ if(y>=H)return
+ let len=H-y,h=night.height-sh
+ for(let j=0;j<len;j+=6){
+  let v=j/len,z=Math.pow(v,.79),a=Math.sin(j*.39+t*1.46)+.58*Math.sin(j*.68-t*.93)
+  g.drawImage(night,0,sh+h*z,sw,Math.max(.4,h*(Math.pow((j+6)/len,.79)-z)),dx+a*(.4+v*1.85),y+j,dw,6.7)
+ }
+ g.fillStyle='rgba(2,14,37,'+(.12+.40*depth+focusLight*.48)+')';g.fillRect(0,y,W,len)
+ if(depth>.01)for(let [u,v,f,b] of ripple){let k=.5+.5*Math.sin(t*1.55+f);g.fillStyle='rgba(255,218,155,'+depth*k*.32+')';g.fillRect(u*W+6*Math.cos(t+f),y+len*v,2+v*b*19,.6+v*.7)}
+}
+function backdrop(t){
+ g.fillStyle='#030918';g.fillRect(0,0,W,H)
+ if(solar<1)shore(t)
+ if(solar>0){g.globalAlpha=solar;g.fillStyle='#040818';g.fillRect(0,0,W,H);if(night.width){g.globalAlpha=.24*solar;g.drawImage(night,0,0,night.width,night.height*.61,0,0,W,H)}g.globalAlpha=1;halo(.27*W,.45*H,Math.max(W*.61,H*.49),'#4655a5',.55*solar);halo(.8*W,.59*H,W*.42,'#6e387b',.32*solar)}
+ if(depth<1&&solar<1)milky()
+ let n=solar>.05?dust.length:58
+ for(let i=0;i<n;i++){let [u,v,s,r]=dust[i],x=u*W+px*.04,y=v*(solar>.05?H:horizon()*.78);g.fillStyle='rgba(216,232,255,'+(.27+.24*Math.cos(t+r))*(i<58?1:solar)+')';g.fillRect(x,y,.6+s*1.35,.6+s*1.35)}
+}
+function freePoint(){
+ const b=limits(),xs=pub.map((s,i)=>skyPoint(s,i))
+ let best=-1,point
+ for(let i=0;i<180;i++){
+  let u=.04+rnd()*.92,v=.08+rnd()*.85
+  let x=b.left+b.w*(.096+.808*u),y=b.upper+b.h*(.096+.808*v)
+  let score=Math.min(...xs.map(([a,c])=>Math.hypot(a-x,c-y)))
+  if(score>best){best=score;point=[u,v]}
+ }
+ return point
+}
+function skyPoint(s,i){
+ const b=limits(),cx=b.left+b.w/2,cy=b.upper+b.h/2
+ const u=s.point?.[0]??[.31,.09,.91,.47,.72,.06,.67,.83,.30,.21,.92,.53][i]??(.09+(i*.618)% .82)
+ const v=s.point?.[1]??[.38,.15,.42,.92,.15,.72,.60,.85,.01,.93,.01,.21][i]??(.05+i*.382% .9)
+ const z=skyScale(),inset=.096*(1-lift)
+ return [cx+(u-.5)*b.w*(1-2*inset)*z+px,cy+(v-.5)*b.h*(1-2*inset)*z+py]
+}
+function polygon(p,c){g.fillStyle=c;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function boat(x,y,w,a,t,fold=1){
+ g.save();g.translate(x,y);g.scale(w/200,w/200)
+ for(let k=0;k<3;k++){let u=(t*.3+k/3)%1;line(0,4,65+u*93,6+u*12,'rgba(255,220,161,'+(.48-.48*u)+')',1.5)}
+ halo(0,-30,143,'#ffbd50',.38)
+ for(let j=0;j<15;j++){let u=j/15;g.fillStyle='rgba(255,207,119,'+(.34*(1-u))+')';g.fillRect(-43+u*29+Math.sin(t*2+j)*10,9+j*4,86-u*60,2.4)}
+ g.rotate(a);g.translate(0,-3);g.scale(1,.12+.88*fold)
+ polygon([-102,-46,0,-30,102,-46,52,0,-52,0],'#be713d')
+ polygon([-61,-19,0,-92,60,-17,0,-5],'#fff5ce')
+ polygon([0,-92,60,-17,0,-5],'#e9a759')
+ polygon([-102,-46,53,0,-52,0],'#ffdda1')
+ polygon([102,-46,52,0,-43,0],'#fff0bd')
+ polygon([102,-46,53,0,36,0],'#ffcf79')
+ halo(0,-31,50,'#fff3ae',.9);dot(0,-32,5,'#fffbe7')
+ g.restore()
+}
+function boats(t){
+ let shoreY=horizon(),h=foot-shoreY,w=Math.min(W*.26,155,h*.50)
+ for(let i=0;i<letters.length;i++){
+ let x=W*[.26,.76,.47][i]+Math.sin(t*.32+i)*W*.021,y=shoreY+h*[.34,.50,.8][i]+3*Math.sin(t*1.2+i),r=w*[.72,.8,1][i]
+ if(trip?.i===i){let u=ease(clamp((clock()-trip.start)/.58));x=mix(x,W/2,u);y=mix(y,shoreY+h*.6,u);r*=1+u*.7}
+ boat(x,y,r,.045*Math.sin(t*1.2+i),t+i)
+ hit.push({x,y:y-r*.17,r:Math.max(32,r*.54),i})
+ }
+ if(!letters.length){g.fillStyle='#ffdfb8';g.font='16px serif';g.textAlign='center';g.fillText('这一趟，信都收完了。',W/2,mid)}
+}
+// A tilted orbital plane projected with distance-dependent scale.
+function launch(){if(!motion){toast2("已模拟寄出");return}fx={type:'boat',start:clock()};chime(440);toast2('纸船已启程 · 模拟寄出')}
+function effect(s,post){fx={type:view===2?'planet':'star',i:shown.indexOf(s),start:clock(),post};chime(523);moveUntil=clock()+2}
+function effects(t){
+ if(!fx)return;let u=clamp((clock()-fx.start)/(fx.type==='boat'?2.65:1.65))
+ if(u>=1||!motion){fx=null;return}
+ let f=ease(u)
+ if(fx.type==='boat'){let y=mix(foot, horizon()+6,f),x=W*(.5+.13*Math.sin(f*PI));if(u<.24){g.save();g.translate(x,y-20);g.rotate(u*.85);g.fillStyle='#ffedcb';g.fillRect(-59,-85,118,85*(1-u/.24));g.restore()}boat(x,y,Math.min(145,W*.34)*(1-f*.85),-.09,t,clamp(u*4));return}
+ let dest=hit.find(o=>o.i===fx.i);if(!dest&&fx.type==="star"){let [x,y]=skyPoint(pub[fx.i],fx.i);dest={x,y}}if(!dest)return
+ let {x,y}=dest
+ const a=W*.5,b=foot+12
+ for(let j=0;j<24;j++){let k=clamp(u*1.85-j*.021),l=1-k
+ let xx=l*l*a+2*k*l*(x+72+Math.sin(j)*36)+k*k*x,yy=l*l*b+2*k*l*(y-95)+k*k*y
+ halo(xx,yy,8,'#ffdb99',1-u);dot(xx,yy,1.4,'#fff4c0')}
+ if(fx.type==="star"&&fx.post&&u<.56){let k=clamp(u*1.85),l=1-k;star(l*l*a+2*k*l*(x+72)+k*k*x,l*l*b+2*k*l*(y-95)+k*k*y,10,pub[fx.i].col,1)}
+ if(u>.55)line(x,y,(u-.55)*165,(u-.55)*165,'rgba(255,222,148,'+(1-u)*2+')')
+}
+function frame(ms){
+ requestAnimationFrame(frame)
+ if(film)return
+ if(document.hidden||dlg.open){dirty=true;return}
+ const now=ms/1000
+ if(animLift)stepSky(now)
+ if(view===0&&zoom===1&&!animLift&&!touches.size&&(px||py)){px*=.8;py*=.8;if(Math.abs(px)+Math.abs(py)<.25)px=py=0;dirty=true}
+ updateEcho(now)
+ const active=echo||animLift||transit||trip||fx||now<moveUntil
+ if(!dirty&&!active&&(!motion||ms-last<(slowFrame?39:31)))return
+ if(last&&ms-last<120){loadAvg=.93*loadAvg+.07*(ms-last);if(loadAvg>48)slowFrame=true;else if(loadAvg<35)slowFrame=false}
+ if(!dirty&&active&&ms-last<14)return
+ dirty=false;last=ms
+ if(motion)time=now
+ if(transit){let f=ease(clamp((now-transit.start)/1.18));depth=mix(transit.depth,transit.to,f);solar=mix(transit.solar,transit.up,f);if(f>=1)transit=null}
+ hit=[];if(view===2){paintLake(time);return}backdrop(time)
+ if(!transit||now-transit.start>.84){
+ if(view===0)heavens(time);else if(view===1)boats(time);
+ }
+ effects(time)
+ if(trip&&now-trip.start>.6){trip=null;readMail()}
+}
+const touches=new Map();let first=null,drag=false,span=0
+function distance(){const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+function magnify(v,x=W/2,y=H/2){
+ if(view===2)zoom=clamp(zoom*v,.73,1.68)
+ if(view===0){
+   if(transit)return
+   const next=clamp((animLift?.button?zoom:target)*v,1,2.65)
+   if(next===target&&!animLift?.button)return
+   target=next
+   animLift={x,y,tick:animLift?.tick??clock()-.016}
+ }
+ dirty=true
+}
+canvas.onpointerdown=e=>{if(film)return;if(echo)endEcho();canvas.setPointerCapture(e.pointerId);let p={x:e.clientX,y:e.clientY};touches.set(e.pointerId,p);if(touches.size===1){first=p;drag=false;span=0}else{drag=true;span=distance()}}
+canvas.onpointermove=e=>{
+ const p=touches.get(e.pointerId),x=e.clientX,y=e.clientY
+ if(!p){mouse={x,y};dirty=true;canvas.style.cursor=view===2?(bookHit(x,y)?'pointer':'default'):hit.some(h=>Math.hypot(h.x-x,h.y-y)<h.r)?'pointer':'grab';return}
+ touches.set(e.pointerId,{x,y});moveUntil=clock()+.2
+ if(touches.size>1){let r=distance();if(span&&view===0)magnify(r/span,...[0,1].map(i=>[...touches.values()].reduce((tot,p)=>tot+(i?p.y:p.x),0)/touches.size));span=r;return}
+ if(Math.hypot(x-first.x,y-first.y)>6)drag=true
+ if(!drag)return
+ 
+ if(view===0){
+ const b=limits(),k=exploring?1:.48
+ px+=(x-p.x)*k*(exploring?1:Math.max(.12,1-Math.abs(px)/(b.w*.087)))
+ py+=(y-p.y)*k*(exploring?1:Math.max(.12,1-Math.abs(py)/(b.h*.083)))
+ clampPan()
+ }
+}
+canvas.onpointercancel=e=>{touches.delete(e.pointerId);drag=true}
+canvas.onpointerup=e=>{if(film)return;
+ touches.delete(e.pointerId)
+ if(view===2){
+  if(!first||span||touches.size)return
+  let dx=e.clientX-first.x,dy=e.clientY-first.y
+  if(drag){if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy))shiftMonth(dx<0?1:-1)}
+  else tapDesk(e.clientX,e.clientY)
+  return
+ }
+ if(drag){lastTap=null;if(view===0&&!exploring&&first&&touches.size===0&&span===0&&first.y-e.clientY>Math.max(80,H*.15))setSky(true);return}
+ if(trip||transit||animLift?.button)return
+ const d=h=>Math.hypot(h.x-e.clientX,h.y-e.clientY),h=hit.filter(k=>d(k)<k.r).sort((a,b)=>d(a)-d(b))[0];if(!h){
+ if(view===0){
+ let now=clock();if(lastTap&&now-lastTap.t<.36&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<32){
+ if(zoom>1.81)setSky(true);else setSky(zoom<1.3);lastTap=null
+ }else lastTap={t:now,x:e.clientX,y:e.clientY}
+ }return}
+ lastTap=null
+ chime(392+44*h.i)
+ if(view===1){idx=h.i;if(motion)trip={start:clock(),i:idx};else readMail()}
+ else {if(view===2){cursor=h.i;focusPlanet=h.i;q("#track input").value=cursor;q("#num").textContent=String(cursor+1).padStart(2,"0")+" / "+String(priv.length).padStart(2,"0")}if(!view&&motion){flash={...h,start:clock()};moveUntil=clock()+.3;setTimeout(()=>{if(!view&&!dlg.open)readStar(h.i)},245)}else readStar(h.i)}
+}
+canvas.onwheel=e=>{if(film)return;e.preventDefault();if(echo)endEcho();if(view===0)magnify(Math.exp((view===0?1:-1)*clamp(e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?240:1),-260,260)*.001),e.clientX,e.clientY)};canvas.ondblclick=()=>{if(view===2)resetCam()};addEventListener("keydown",e=>{if(e.key==="Escape"&&view===0&&target>1&&!dlg.open)setSky(false)})
+night.onload=()=>dirty=true;dlg.onclose=()=>{dirty=true;measure();if(!view&&afterRead&&!tips.write&&tips.read){tips.write=1;save();toast2("点「写下心事」，留一颗自己的星")}afterRead=false}
+mode(0);keyboard();showIntro();requestAnimationFrame(frame)
