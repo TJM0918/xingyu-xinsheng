@@ -562,7 +562,7 @@ Content-Type: application/json
 
 - **危机（`risk.level === 2`）永远由本地规则判定**，命中就直接返回，**不会请求模型**。模型超时、报错、返回垃圾，都不可能让一句危机表达被放行。
 - 模型输出一律当不可信数据：只接受 15 个白名单标签、`valence ∈ [-1,1]`、`arousal ∈ [0,1]`、`polarity` 三枚举；任何一项不合法就整段回退词表。
-- 模型不可用 / 超时（`LLM_ANALYZE_TIMEOUT_MS`，默认 4000ms）/ 配额用尽时，自动回退词表，**发布流程永远不会因此失败**。
+- 模型不可用 / 超时（`LLM_ANALYZE_TIMEOUT_MS`，默认 7000ms）/ 配额用尽时，自动回退词表，**发布流程永远不会因此失败**。
 - 返回值里的 `meta.provider` 会写明这次是 `llm` 还是 `lexicon`，排查时不用猜。
 
 `POST /api/treeholes` 的 `emotion` / `intensity` 现在是**可选**的：省略时由服务端这次分析补齐。这样前端不必为了拿这两个字段先调一次 `/api/analyze` —— 配了模型时那是两次调用、两次计费。
