@@ -58,13 +58,15 @@ function star(x,y,r,c,a){
 function heavens(t){
  const tip=q('#tip'),guide=!tips.read&&lift<.05&&!fx&&!wide
  tip.hidden=!guide
+ // 心事越多，星越小：密的时候退化成真正的星场，而不是一团光斑
+ const dense=Math.min(1,Math.sqrt(16/Math.max(pub.length,1)))
  for(let [i,s] of pub.entries()){
  let [x,y]=skyPoint(s,i),near=Math.hypot(mouse.x-x,mouse.y-y),hover=near<46?1-near/46:0
   const primary=i===0||s.latest,secondary=[1,2,4,7].includes(i)||i>=12&&i%4===0
  const rank=primary?1:secondary?.60:.39
  const active=echo?.i===i,u=active?echo.u:0
  const pulse=active?Math.sin(Math.PI*ramp(0,.93,u)):0
- const base=(W<600?7.6:9.3)*rank*(1+.065*Math.cos(t*(1+i%5*.18)+i*4))*Math.sqrt(zoom)
+ const base=(W<600?7.6:9.3)*rank*(1+.065*Math.cos(t*(1+i%5*.18)+i*4))*Math.sqrt(zoom)*(.55+.45*dense)
  let r=base+hover*3+pulse*(primary?2:6)
  if(x< -85||x>W+85||y< -85||y>H+85)continue
  let c=s.soft||(s.soft='#'+[1,3,5].map(k=>Math.round(mix(parseInt((s.col||mood(s,i)).slice(k,k+2),16),[239,237,234][(k-1)/2],.52)).toString(16).padStart(2,'0')).join(''))

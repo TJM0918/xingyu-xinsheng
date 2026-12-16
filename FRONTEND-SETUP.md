@@ -392,7 +392,7 @@ http://localhost:3000/
 
 - 打开页面时，前端会调用 `GET /api/stats/realtime?limit=100`，把服务端上的公开心事一次性拉下来，所以夜空里是**真的同学写的心事**；
 - 底部主按钮是 **「✧　写下心事」**，最多 300 字；
-- 星点的**位置**由后端算出来的效价（`valence`，横轴左负右正）和唤醒度（`arousal`，越激动越靠上）决定，不是随机撒的；
+- 星点的**位置**用 `seu-echo/scene.js` 里原来那套分布：前 12 颗是手摆的固定坐标，第 13 颗起用低差异序列接着铺开并彼此避让，所以星多的时候也是满地散点、不会挤成一坨；
 - 星点的**颜色**由后端的 15 类主导情绪（`dominantEmotion`）映射到页面的 6 色板；
 - 可以勾选「同时收藏至湖畔拾光」，写完之后在湖畔拾光里也能翻到（这份存档只在你这台电脑上）；
 - 写完的心事会化成一颗星落在这片夜空里，**点这颗星可以再读一遍**；
@@ -562,7 +562,7 @@ python3 build.py
 
 1. `api(path, { method, body })`：同源 `fetch`，自动带 Cookie（`credentials: 'same-origin'`），JSON 进、JSON 出，并统一判 `payload.ok`；
 2. 把后端的错误归一化成 `ApiError(code, message, details, status)`；`fail(e)` 再按错误码决定怎么说话 —— `CRISIS_SUPPORT` 弹求助卡片、`RATE_LIMITED` 提示「慢一点，稍后再试一次」、`CONTENT_NEEDS_REWRITE` / `MAILBOX_BOUNDARY` 弹「换个说法」、其它走普通提示；
-3. 坐标和颜色换算：`pointOf(v, a)` 把后端的 `valence` / `arousal` 换成页面坐标，`toneOf(dom)` 把 15 类主导情绪映射到 6 色板，`placeKey` 把页面上的地点说法换成后端的 `campusLocation` 枚举；
+3. 颜色与地点换算：`toneOf(dom)` 把 15 类主导情绪映射到 6 色板，`placeKey` 把页面上的地点说法换成后端的 `campusLocation` 枚举。星点位置**不**由情绪坐标决定，见 `scene.js` 的 `skySlot()`；
 4. 启动 `boot()`：先 `ensureSession()`，再 `loadSky()` + `loadInbox()`，成功就把 `net.ready = true`（菜单底部那行「已连接校园信箱」就是它）。
 
 **第二件：每个功能调哪个接口**

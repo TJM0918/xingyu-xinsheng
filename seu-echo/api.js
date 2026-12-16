@@ -21,8 +21,8 @@ async function api(path,{method='GET',body}={}){
   return payload
 }
 
-// 后端坐标 → 页面归一化坐标：横轴是效价（左负右正），纵轴是唤醒度（越激动越靠上）
-function pointOf(v,a){return[clamp((v+1)/2,.04,.96),clamp(1-a,.06,.94)]}
+
+// 星星的落点完全用 layout 里原来那套分布（scene.js 的 skyPoint），这里不参与。
 
 // 后端 15 类主导情绪 → 页面 6 色
 const domTone={喜悦:0,释然:0,期待:0,感激:0,平静:1,麻木:1,悲伤:2,委屈:2,孤独:2,疲惫:2,自卑:2,羞耻:2,焦虑:3,愤怒:4,迷茫:5}
@@ -47,7 +47,6 @@ function starToItem(s){
     scene:s.sceneTagLabel||'',
     time:s.createdAt?Date.parse(s.createdAt):Date.now(),
     v,a,
-    point:pointOf(v,a),
     tone:-1,
     col:palette[toneOf(s.dominantEmotion)],
     dom:s.dominantEmotion||'',
@@ -61,7 +60,9 @@ function starToItem(s){
 async function loadSky(){
   const p=await api('/api/stats/realtime?limit=100')
   const stars=p.data&&Array.isArray(p.data.stars)?p.data.stars:[]
-  pub.splice(0,pub.length,...stars.map(starToItem))
+  // 按时间正序排：新星接在队尾，已经落位的星不会因为别人发布而跳走
+  const list=stars.map(starToItem).sort((a,b)=>a.time-b.time)
+  pub.splice(0,pub.length,...list)
   net.at=Date.now()
   dirty=true
   return pub.length

@@ -225,7 +225,7 @@ error.details.support.campus
   - 私密：`isPublic: false`，仅本人可见；
   - 公开 · 即时发布：`isPublic: true`，发布成功后回到天空视图；
   - 公开 · 预计时间发布：设置 `publishAt`，到点后才进入公开池。
-- 不再让用户选择场景标签、情绪或强度；分析结果只用于星点位置。
+- 不再让用户选择场景标签、情绪或强度；分析结果只用于给星星上色。
 - 时间胶囊：公开时可选 `publishAt`；私密模式不显示时间选项。
 - 字数：`content` 最大 500 字，当前页面已统一。
 - **验收**：
@@ -297,7 +297,7 @@ error.details.support.campus
 #### T10. 实时星空
 
 - `GET /api/stats/realtime?limit=100`
-- `stars[]` 映射为星点：`valence`、`arousal`、`emotion`、`sceneTagLabel`。
+- `stars[]` 映射为星点：`dominantEmotion`（上色）、`sceneTagLabel` / `campusLocationLabel`（详情）、`resonanceCount` / `resonated`（同感）。星点位置仍由 `scene.js` 的固定分布给出，不用 `valence` / `arousal`。
 - 总量、分布、Top 标签展示。
 - **验收**：私密树洞永远不出现；没有热度排序；空数据有空状态。
 

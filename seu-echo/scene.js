@@ -162,10 +162,48 @@ function freePoint(){
  }
  return point
 }
+const SKY_U=[.31,.09,.91,.47,.72,.06,.67,.83,.30,.21,.92,.53],
+      SKY_V=[.38,.15,.42,.92,.15,.72,.60,.85,.01,.93,.01,.21]
+// 手摆的 12 个位置用完之后，接着用手感相近的低差异序列铺满整片天，
+// 并和已有位置互斥松弛 —— 否则第 13 颗起会叠在已有星星上。
+// 间距按当前天区比例和星数自适应：星越多越紧，但不小于能点中的程度。
+let slotCache=null,slotN=-1
+function skyLayout(n){
+ if(slotCache&&slotN===n)return slotCache
+ const out=SKY_U.map((u,j)=>[u,SKY_V[j]])
+ if(!(W>2&&H>2)){slotCache=out;slotN=n;return out}
+ const b=limits(),inset=.096
+ const sx=Math.max(1,b.w*(1-2*inset)),sy=Math.max(1,b.h*(1-2*inset))
+ const asp=clamp(sy/sx,.25,1.8)
+ const need=Math.max(n,SKY_U.length)
+ // 间距要按天区比例算：宽而扁的桌面天区和竖长的手机天区，能塞下的星数差很多。
+ // 0.95 是安全系数 —— 贴着理论最密堆叠会没有余量，松弛反而塌成一团。
+ const g=clamp(.95*Math.sqrt(asp/need),.05,.21)
+ for(let i=SKY_U.length;i<need;i++){
+  const k=i-SKY_U.length
+  let u=(0.5+k*0.7548776662466927)%1, v=(0.5+k*0.5698402909980532)%1
+  for(let it=0;it<90;it++){
+   let moved=0
+   for(const q of out){
+    const dx=u-q[0],dy=(v-q[1])*asp,d=Math.hypot(dx,dy)
+    if(d<g&&d>1e-6){const p=(g-d)/d*.55;u+=dx*p;v+=dy*p/asp;moved++}
+   }
+   if(!moved)break
+  }
+  out.push([clamp(u,.04,.96),clamp(v,.05,.95)])
+ }
+ slotCache=out;slotN=n
+ return out
+}
+function skySlot(i,n){
+ const list=skyLayout(n)
+ return list[i]||list[list.length-1]||[.5,.5]
+}
 function skyPoint(s,i){
  const b=limits(),cx=b.left+b.w/2,cy=b.upper+b.h/2
- const u=s.point?.[0]??[.31,.09,.91,.47,.72,.06,.67,.83,.30,.21,.92,.53][i]??(.09+(i*.618)% .82)
- const v=s.point?.[1]??[.38,.15,.42,.92,.15,.72,.60,.85,.01,.93,.01,.21][i]??(.05+i*.382% .9)
+ const slot=skySlot(i,pub.length)
+ const u=s.point?.[0]??slot[0]
+ const v=s.point?.[1]??slot[1]
  const z=skyScale(),inset=.096*(1-lift)
  return [cx+(u-.5)*b.w*(1-2*inset)*z+px,cy+(v-.5)*b.h*(1-2*inset)*z+py]
 }
