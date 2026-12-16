@@ -37,12 +37,31 @@ await loadSent()
 dlg.close();mode(1);launch();toast2(reply?'回信已送出':'纸船已投进湖里')
 return
 }
-if(view===2){
-let item={time:Date.now(),text,place:'我的手记',v:(Math.random()-.5)*1.3,a:.28+Math.random()*.46,mine:true}
-item.tone=q('#tone').selectedIndex-1;item.col=mood(item,0);item.responses=[];item.day=dayKey(day)
-priv.push(item);save();mode(2);lightAt=clock();moveUntil=lightAt+2;toast2('已留在湖畔')
-return
-}
+ if(view===2){
+ // 「自动」时问一次后端分析器：15 类情绪比页面里 6 类正则准。
+ // 这个接口只算不存，手记正文不会留在服务器；拿不到就静默回退本地词表，不影响保存。
+ const picked=q('#tone').selectedIndex-1
+ let item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:picked,dom:''}
+ if(picked<0){
+  try{
+   const d=await analyzeMood(text)
+   // 只有分析器给出明确结论时才采信。手记里常见的那种"并列"（例如焦虑=释然=0.58）
+   // 说明证据不足，这时按项目规范不要假装确定，交给本地关键词判断。
+   const emo=(d.emotions||[]).filter(x=>x&&typeof x.score==='number')
+   const top=emo[0],second=emo[1]
+   const decisive=top&&top.score>=.45&&(!second||top.score-second.score>=.15)
+   if(decisive&&d.dominant){item.dom=d.dominant;item.tone=toneOf(d.dominant)}
+   if(decisive&&typeof d.valence==='number')item.v=d.valence
+   if(decisive&&typeof d.arousal==='number')item.a=d.arousal
+   // 分析器给不出明确结论时（手记里很常见），用本地关键词给个名字，至少详情里有"心情"可看
+   if(!item.dom){const k=keywordTone(text);if(k>=0)item.dom=names[k]}
+  }catch{}
+ }
+ item.col=mood(item,0);item.responses=[];item.day=dayKey(day)
+ priv.push(item);save();mode(2);lightAt=clock();moveUntil=lightAt+2
+ toast2(item.dom?'已留在湖畔 · 自动识别为「'+item.dom+'」':'已留在湖畔')
+ return
+ }
 const created=await publishWish(text,place)
 const item=starToItem(created)
 item.mine=true
@@ -69,7 +88,7 @@ selected=i;let s=shown[i]
 if(!s)return
 if(view===2&&s.time){choose(s.day?new Date(s.day+"T12:00:00"):new Date(s.time));tint=s.col||null}
 if(!view){tips.read=1;afterRead=true;save()}
-modal(s.time?s.place+' · '+(s.day||new Date(s.time).toLocaleDateString()):s.place,'<small>'+(s.archived?'✧ 星空存档':s.mine?'我写的':view?'湖畔手记':'同校同学')+'</small><p class="copy">'+esc(s.text)+'</p>'+(!view&&s.dom?'<small>情绪 · '+esc(s.dom)+'</small>':'')+(!view?'<small>✦ '+(s.count||0)+' 人同感</small>':'')+'<div class="between"><button class="outline" onclick="listSky()">返回列表</button>'+(s.mine||view?'<button onclick="removeItem()">删除</button>':'<button class="primary echoBtn" onclick="resonate()">'+(s.liked?'收回同感':'✧ 我也有同感')+'</button>')+'</div>')
+modal(s.time?s.place+' · '+(s.day||new Date(s.time).toLocaleDateString()):s.place,'<small>'+(s.archived?'✧ 星空存档':s.mine?'我写的':view?'湖畔手记':'同校同学')+'</small><p class="copy">'+esc(s.text)+'</p>'+(s.dom?'<small>'+(view?'心情':'情绪')+' · '+esc(s.dom)+'</small>':'')+(!view?'<small>✦ '+(s.count||0)+' 人同感</small>':'')+'<div class="between"><button class="outline" onclick="listSky()">返回列表</button>'+(s.mine||view?'<button onclick="removeItem()">删除</button>':'<button class="primary echoBtn" onclick="resonate()">'+(s.liked?'收回同感':'✧ 我也有同感')+'</button>')+'</div>')
 }
 function removeItem(){
 let s=shown[selected],a=!view&&priv.find(x=>x.archived&&x.time===s.time)

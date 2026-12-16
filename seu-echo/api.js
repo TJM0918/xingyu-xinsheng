@@ -37,6 +37,13 @@ async function ensureSession(){
   return (p.data&&p.data.anonymousId)||''
 }
 
+// 湖畔拾光的「自动 · 识别关键词」：交给后端的 15 类分析器，比页面里那 6 类正则准。
+// 这个接口只算不存（meta.persisted=false），手记正文不会落库；失败时调用方回退本地词表。
+async function analyzeMood(text){
+  const p=await api('/api/analyze',{method:'POST',body:{text}})
+  return p.data||{}
+}
+
 // ── 星空：公开心事 ─────────────────────────────────────────────
 function starToItem(s){
   const v=typeof s.valence==='number'?s.valence:0,a=typeof s.arousal==='number'?s.arousal:.5

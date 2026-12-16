@@ -17,8 +17,16 @@ function menu(){
  modal('星语心声','<button class="row gold" onclick="'+(view===1?'outbox':'listSky')+'()">'+['浏览全部心事','寄出的信','回看全部手记'][view]+'　›</button>'+(view===1?'<button class="row" onclick="inboxList()">收到的信'+((net.unread||0)?'　·　'+(net.unread>9?'9+':net.unread)+' 未读':'')+'</button>':'')+(view===2?'<button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>'+(net.ready?'已连接校园信箱 · 心事与来信来自同学':'连接不上校园信箱 · 请检查网络后刷新')+'</small>')
 }
 const names=['喜悦','平静','悲伤','焦虑','愤怒','迷茫'],palette=['#ffbf68','#dbeaff','#76bbff','#c799ff','#ff896d','#70e0cc']
+const moodRules=[/开心|快乐|喜欢|好棒|幸福|高兴|哈哈|成功|太好了|终于|爱你|🥰/g,/平静|安静|轻松|安心|晚安|舒服|放松/g,/难过|想家|失落|哭|伤心|孤独|悲伤|失恋|想念|心疼/g,/焦虑|紧张|害怕|担心|压力|失眠|不安|慌/g,/愤怒|生气|气死|烦死|讨厌|可恶|火大/g,/迷茫|不知道|不懂|困惑|怎么办|不确定|犹豫/g]
+// 本地关键词分类：命中最多的那一类。既给颜色兜底，也给「心情」一个可读的名字。
+function keywordTone(text){
+ const a=moodRules.map(r=>(String(text).match(r)||[]).length)
+ let best=-1
+ for(let j=0;j<a.length;j++)if(a[j]>0&&(best<0||a[j]>a[best]))best=j
+ return best
+}
 function mood(s,i){
- let a=[/开心|快乐|喜欢|好棒|幸福|高兴|哈哈|成功|太好了|终于|爱你|🥰/g,/平静|安静|轻松|安心|晚安|舒服|放松/g,/难过|想家|失落|哭|伤心|孤独|悲伤|失恋|想念|心疼/g,/焦虑|紧张|害怕|担心|压力|失眠|不安|慌/g,/愤怒|生气|气死|烦死|讨厌|可恶|火大/g,/迷茫|不知道|不懂|困惑|怎么办|不确定|犹豫/g].map(r=>(s.text.match(r)||[]).length)
+ let a=moodRules.map(r=>(s.text.match(r)||[]).length)
  if(s.tone>=0)return palette[s.tone]
  if(!a.some(Boolean))return palette[s.mine?1:([0,3,1,2,0,2,1,0,5,0,1,5][i]??1)]
  return '#'+[1,3,5].map(k=>Math.round(a.reduce((v,n,j)=>v+n*parseInt(palette[j].slice(k,k+2),16),0)/a.reduce((v,n)=>v+n)).toString(16).padStart(2,'0')).join('')
