@@ -357,17 +357,23 @@ body>#world,body>#opening{display:block!important;position:fixed;inset:0}
 // 与后端通信。页面与 API 由同一个服务同源托管，匿名身份靠 Cookie 自动携带。
 // 公开心事走 /api/stats/realtime 一把拉齐（带 isMine / resonated / 共鸣数），
 // 漂流池信件走 /api/mailbox/pool，湖畔拾光的手记仍然只存在本机，不联网。
-let net={at:0,hidden:[]}
+let net={at:0,hidden:[],ready:false,session:false,sky:false,inbox:false,unread:0,crisisDraft:''}
 
 class ApiError extends Error{
   constructor(code,message,details,status){super(message||'出了点问题，稍后再试一次');this.code=code;this.details=details;this.status=status}
 }
 
-async function api(path,{method='GET',body}={}){
+async function api(path,{method='GET',body,timeout=15000}={}){
+  // 发布要等后端判情绪（最长 5s），但再慢也不能让按钮一直停在「发送中…」。
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
   let res
   try{
-    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'})
-  }catch(e){throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')}
+    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
+  }catch(e){
+    clearTimeout(timer)
+    if(e&&e.name==='AbortError')throw new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
+    throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
+  }finally{clearTimeout(timer)}
   let payload={}
   try{payload=await res.json()}catch{}
   if(!res.ok||payload.ok===false){
@@ -511,10 +517,13 @@ async function refreshInbox(quiet){
 }
 
 // ── 出错时怎么说话 ─────────────────────────────────────────────
-function supportCard(support){
+function supportCard(support,draft){
+  // 危机内容不会被保存：把刚才写下的句子留在页面里，由用户决定要不要放进本地手记。
+  net.crisisDraft=draft||''
   const hot=(support&&support.hotlines||[]).map(h=>'<div class="row"><small>'+esc(h.name)+'</small><span>'+esc(h.phone)+'</span></div>').join('')
   const campus=support&&support.campus?'<div class="row"><small>'+esc(support.campus.name)+'</small><span>'+esc(support.campus.phone)+'</span></div>':''
-  modal('这句话没有被公开','<p>'+esc((support&&support.message)||'先不用一个人扛。请把安全放在第一位。')+'</p>'+hot+campus+'<div class="actions"><button class="primary" onclick="dlg.close()">我知道了</button></div>')
+  const keep=draft?'<button class="outline" onclick="saveCrisisDraft()">把这段话留在湖畔拾光</button>':''
+  modal('这句话没有被保存','<p>'+esc((support&&support.message)||'先不用一个人扛。请把安全放在第一位。')+'</p>'+hot+campus+'<div class="actions">'+keep+'<button class="primary" onclick="dlg.close()">我知道了</button></div>')
 }
 function fail(e){
   const code=(e&&e.code)||''
@@ -526,16 +535,18 @@ function fail(e){
 
 // ── 启动 ────────────────────────────────────────────────────────
 async function boot(){
-  try{
-    await ensureSession()
-    await loadSky()
-    await loadInbox()
-    refreshBadge()
-    net.ready=true
-  }catch(e){
-    net.ready=false
-    fail(e)
-  }
+  // 匿名身份是后面所有请求的前提；它失败才算「整站没连上」。
+  try{await ensureSession();net.session=true}
+  catch(e){net.ready=false;fail(e);return}
+
+  // 星图和收件箱互不牵连：一个挂了不该把另一个也永久关掉。
+  try{await loadSky();net.sky=true}
+  catch(e){net.sky=false;fail(e)}
+  try{await loadInbox();net.inbox=true}
+  catch(e){net.inbox=false;console.warn('收件箱暂时没连上：',e&&e.message)}
+
+  refreshBadge()
+  net.ready=true
 }
 
 const places=['九龙湖','图书馆','桃园食堂','四牌楼','教学楼','宿舍','校园一角']
@@ -621,7 +632,14 @@ save()
 dirty=true;effect(item,true)
 toast2('你的心事落在了这片星空里')
 setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
-}catch(err){fail(err);btn.disabled=false;btn.textContent=label;return}
+}catch(err){
+ if(err&&err.code==='CRISIS_SUPPORT'){
+  // 内容不会被保存，但别让用户白写：支持卡片里给一个「存进本地手记」的出口。
+  supportCard(err.details&&err.details.support,text)
+  return
+ }
+ fail(err);btn.disabled=false;btn.textContent=label;return
+}
 }}
 
 function listSky(){
@@ -665,9 +683,17 @@ async function readInbox(i){
 const m=inboxed[i]
 if(!m)return
 await markMailRead(m.id)
-m.unread=false
+if(m.unread){m.unread=false;net.unread=Math.max(0,(net.unread||0)-1)}
 modal('一封回信','<div class="paper"><small>'+esc(m.from)+'</small><p class="copy">'+esc(m.text)+'</p></div><div class="actions"><button class="outline" onclick="inboxList()">返回</button><button class="primary" onclick="dlg.close()">好</button></div>')
 refreshBadge()
+}
+function saveCrisisDraft(){
+ const text=String(net.crisisDraft||'').trim()
+ if(!text)return
+ const item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:-1,dom:'',responses:[]}
+ item.col=mood(item,0);item.day=dayKey(day)
+ priv.push(item);save();dlg.close();mode(2)
+ toast2('已留在湖畔拾光，只保存这台设备上')
 }
 function refreshBadge(){
 const el=q('#mailBadge')
@@ -1241,10 +1267,11 @@ function mode(k){
  if(k===1&&!tips[k]){tips[k]=1;save();toast2('轻点纸船，拆一封信')}
  if(k===2)lakeUI()
  q('#browse').onclick=k===1?outbox:listSky;measure();if(shot)runFilm(shot);chime([392,330,523][k]);tune()
- if(k===0&&Date.now()-net.at>30000)refreshSky(true).catch(()=>{})
- if(k===1){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
+ // 首次进入时 boot() 还没跑完，等它拿到匿名身份再拉数据，避免两个请求各领一个新 ID。
+ if(k===0&&net.ready&&Date.now()-net.at>30000)refreshSky(true).catch(()=>{})
+ if(k===1&&net.session){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
 }
-function aboutLab(){modal('星语心声 · 四时','<p>星海拾语与湖畔漂信会同步到校园信箱：你点亮的心事，其他同学能看到；你投出的纸船，会漂到某个人手里。湖畔拾光里的私密手记只保存在这台设备上，未加密，也不会发给任何人。</p><p>公开的心事和信件请只写自己的感受，不要留下手机号、社交账号，也不要指向具体的人。遇到需要立即帮助的内容，你会看到求助信息，那句话不会被公开。</p><p>鼠标向下滚进入观星，向上滚回湖畔。手机上滑或双击空白天空进入观星，双指或滚轮放大。放大后双击空白复位，点「回到湖畔」退出。轻触纸船拆信，每封信只能回一次。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
+function aboutLab(){modal('星语心声 · 四时','<p>星海拾语与湖畔漂信会同步到校园信箱：你点亮的心事，其他同学能看到；你投出的纸船，会漂到某个人手里。湖畔拾光里的私密手记只保存在这台设备上，未加密，也不会发给任何人。</p><p>公开的心事和信件请只写自己的感受，不要留下手机号、社交账号，也不要指向具体的人。遇到需要立即帮助的内容，你会看到求助信息，那句话不会被保存。</p><p>手机上滑或双击空白天空进入观星，双指或滚轮放大；放大后双击空白复位，点「回到湖畔」退出。轻触纸船拆信，回过的信会在本次浏览里标记「已回信」。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
 function enter(){q('#opening')?.remove();dirty=true}
 function replay(){try{sessionStorage.removeItem('tide-intro')}catch{}dlg.close();mode(0);document.body.append(intro.cloneNode(true));showIntro()}
 const intro=q('#opening').cloneNode(true)

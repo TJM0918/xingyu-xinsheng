@@ -98,7 +98,7 @@ const config = Object.freeze({
     baseUrl: llmBaseUrl,
     apiKey: llmApiKey,
     model: llmModel,
-    timeoutMs: readInt("LLM_TIMEOUT_MS", 12000, { min: 1500, max: 30000 }),
+    timeoutMs: readInt("LLM_TIMEOUT_MS", 8000, { min: 1500, max: 30000 }),
   }),
   /**
    * 情绪分析由谁来做。
@@ -110,9 +110,9 @@ const config = Object.freeze({
     mode: ["auto", "lexicon"].includes(String(process.env.ANALYZER_MODE || "").toLowerCase())
       ? String(process.env.ANALYZER_MODE).toLowerCase()
       : "auto",
-    // 线上实测模型要 1.7~3.9 秒，卡 4 秒会白白丢掉一部分识别（超时就回退词表）。
-    // 7 秒足够覆盖，同时仍然给发布一个明确的上界；嫌慢可以在环境变量里调小。
-    llmTimeoutMs: readInt("LLM_ANALYZE_TIMEOUT_MS", 7000, { min: 1000, max: 20000 }),
+    // 线上实测模型要 1.7~3.9 秒。5 秒既覆盖绝大多数请求，也不让发布长时间等模型；
+    // 超时就回退词表（词表本身已经做过一轮扩充和去重叠）。
+    llmTimeoutMs: readInt("LLM_ANALYZE_TIMEOUT_MS", 5000, { min: 1000, max: 20000 }),
   }),
   support: Object.freeze({
     campusName: process.env.CAMPUS_COUNSELING_NAME || "东南大学心理健康教育中心",

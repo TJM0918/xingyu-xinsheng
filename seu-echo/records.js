@@ -81,7 +81,14 @@ save()
 dirty=true;effect(item,true)
 toast2('你的心事落在了这片星空里')
 setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
-}catch(err){fail(err);btn.disabled=false;btn.textContent=label;return}
+}catch(err){
+ if(err&&err.code==='CRISIS_SUPPORT'){
+  // 内容不会被保存，但别让用户白写：支持卡片里给一个「存进本地手记」的出口。
+  supportCard(err.details&&err.details.support,text)
+  return
+ }
+ fail(err);btn.disabled=false;btn.textContent=label;return
+}
 }}
 
 function listSky(){
@@ -125,9 +132,17 @@ async function readInbox(i){
 const m=inboxed[i]
 if(!m)return
 await markMailRead(m.id)
-m.unread=false
+if(m.unread){m.unread=false;net.unread=Math.max(0,(net.unread||0)-1)}
 modal('一封回信','<div class="paper"><small>'+esc(m.from)+'</small><p class="copy">'+esc(m.text)+'</p></div><div class="actions"><button class="outline" onclick="inboxList()">返回</button><button class="primary" onclick="dlg.close()">好</button></div>')
 refreshBadge()
+}
+function saveCrisisDraft(){
+ const text=String(net.crisisDraft||'').trim()
+ if(!text)return
+ const item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:-1,dom:'',responses:[]}
+ item.col=mood(item,0);item.day=dayKey(day)
+ priv.push(item);save();dlg.close();mode(2)
+ toast2('已留在湖畔拾光，只保存这台设备上')
 }
 function refreshBadge(){
 const el=q('#mailBadge')

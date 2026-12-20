@@ -7,3 +7,13 @@ coverage
 *.log
 tests
 README.md
+# 前端源码与图片：镜像里只需要构建好的 index.html
+seu-echo/
+docs/
+*.md
+*.zip
+tools/
+._mongodata/
+._shots/
+._*.log
+.dsh/

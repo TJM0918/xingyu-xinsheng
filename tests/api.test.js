@@ -569,4 +569,27 @@ test("发布时可以省略 emotion / intensity，由服务端分析补齐", asy
   assert.equal(typeof res.body.data.valence, "number");
   assert.equal(typeof res.body.data.arousal, "number");
   assert.equal(typeof res.body.data.dominantEmotion, "string");
+
+  // 词表判的结果要标记来源，模型结果回填时才不会被词表覆盖
+  const stored = await Treehole.findOne({ content: "明明是我做的，功劳全被他拿走了" }).lean();
+  assert.equal(stored.analysis.provider, "lexicon");
+});
+
+test("星图带上校区地点：发布后不会掉成「其他」", async () => {
+  const { agent } = await newSession();
+  await agent
+    .post("/api/treeholes")
+    .send({
+      content: "图书馆四楼靠窗的位置，今天终于把论文改完了。",
+      isPublic: true,
+      sceneTag: "gpa",
+      campusLocation: "library",
+    })
+    .expect(201);
+
+  const realtime = await request(app).get("/api/stats/realtime?limit=5").expect(200);
+  const star = realtime.body.data.stars.find((item) => item.content.includes("图书馆"));
+  assert.ok(star, "刚发布的公开心事应该出现在实时的星图里");
+  assert.equal(star.campusLocation, "library");
+  assert.equal(star.campusLocationLabel, "图书馆");
 });

@@ -21,6 +21,8 @@ const analysisSchema = new mongoose.Schema(
   {
     /** 算出这份结果的分析器版本；版本变化时启动回填会重算。 */
     version: { type: Number },
+    /** 这份情绪是谁判的：词表还是模型。回填时用来保护模型结果不被覆盖。 */
+    provider: { type: String, enum: ["lexicon", "llm"], default: "lexicon" },
     valence: { type: Number, min: -1, max: 1 },
     arousal: { type: Number, min: 0, max: 1 },
     dominant: { type: String },

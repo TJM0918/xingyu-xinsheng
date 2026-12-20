@@ -9,7 +9,8 @@ process.env.LLM_BASE_URL = "https://llm.example.invalid/v1";
 process.env.LLM_MODEL = "test-model";
 process.env.LLM_TIMEOUT_MS = "5000";
 
-const { generateComfort, isSafeComfort } = require("../src/services/comfort");
+const { generateComfort, isSafeComfort, localComfort } = require("../src/services/comfort");
+const { EMOTION_PROFILES } = require("../src/services/analyzer");
 
 const GOOD =
   "我听见了。其实你现在这种提不起力气的感觉，不代表你变差了。至少今晚你不用证明什么，也不用马上好起来。";
@@ -35,6 +36,28 @@ test("护栏识别：命中禁用词表即不安全", () => {
   assert.equal(isSafeComfort(BANNED), false);
   assert.equal(isSafeComfort("太短"), false);
   assert.equal(isSafeComfort(""), false);
+});
+
+test("本地安抚模板覆盖 15 类情绪，不会掉回「平静」默认开头", () => {
+  const fallback = localComfort({
+    emotion: "__unknown__",
+    intensity: 5,
+    sceneTag: "other",
+    riskLevel: 0,
+  }).text;
+
+  for (const label of Object.keys(EMOTION_PROFILES)) {
+    const text = localComfort({
+      emotion: label,
+      intensity: 5,
+      sceneTag: "other",
+      riskLevel: 0,
+    }).text;
+    assert.ok(text.length > 20, `${label} 的安抚文字太短`);
+    if (label !== "平静") {
+      assert.notEqual(text, fallback, `${label} 没有自己的开头，落回了默认模板`);
+    }
+  }
 });
 
 test("“其实”“至少”已按产品决定移出词表，不再拦截", () => {

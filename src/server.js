@@ -9,8 +9,6 @@ let server = null;
 let shuttingDown = false;
 
 async function start() {
-  await connectDatabase();
-
   const app = createApp();
   server = app.listen(config.port);
 
@@ -38,16 +36,33 @@ async function start() {
     console.error("[server] listen error:", error);
   });
 
-  // 历史数据回填：不阻塞启动，失败只记日志（健康检查必须先能过）。
-  if (config.env !== "test") {
-    runEmotionBackfill()
-      .then((summary) => {
-        if (summary?.skipped) console.info(`[backfill] 跳过：${summary.skipped}`);
-      })
-      .catch((error) => console.error("[backfill] 未处理异常：", error.message));
-  }
+  // 先监听端口、再连库：Mongo 抖动时健康检查能明确返回 503（db: connecting），
+  // 而不是让部署平台看到「端口没打开」这种更难排查的失败。
+  connectWithRetry();
 
   return server;
+}
+
+function connectWithRetry(attempt = 0) {
+  connectDatabase()
+    .then(() => {
+      console.info("[mongo] 数据库已就绪");
+      // 历史数据回填：不阻塞启动，失败只记日志。
+      if (config.env !== "test") {
+        runEmotionBackfill()
+          .then((summary) => {
+            if (summary?.skipped) console.info(`[backfill] 跳过：${summary.skipped}`);
+          })
+          .catch((error) => console.error("[backfill] 未处理异常：", error.message));
+      }
+    })
+    .catch((error) => {
+      const delay = Math.min(30000, 2000 * 2 ** Math.min(attempt, 3));
+      console.error(
+        `[mongo] 连接失败（第 ${attempt + 1} 次）：${error.message}；${Math.round(delay / 1000)} 秒后重试`
+      );
+      if (!shuttingDown) setTimeout(() => connectWithRetry(attempt + 1), delay);
+    });
 }
 
 async function stop(signal = "manual") {

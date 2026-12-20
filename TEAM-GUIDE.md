@@ -22,7 +22,7 @@
 
 | 软件 | 版本 | 用途 |
 | --- | --- | --- |
-| Node.js | **18.18+**，推荐 20/22 LTS | 运行后端和前端 |
+| Node.js | **20.19+**，推荐 22 LTS | 运行后端和前端 |
 | Git | 最新版 | 拉取/提交代码 |
 
 ### 推荐安装
@@ -514,7 +514,7 @@ tools\PortableGit\cmd\git.exe clone https://github.com/TJM0918/xingyu-xinsheng.g
 
 ## 11. 第一次启动验收清单
 
-- [ ] `node -v` 有输出，版本 18.18+
+- [ ] `node -v` 有输出，版本 20.19+
 - [ ] 已从 GitHub 克隆最新仓库
 - [ ] `npm ci` 成功
 - [ ] 已创建 `.env`

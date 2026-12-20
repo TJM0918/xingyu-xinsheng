@@ -8,7 +8,7 @@
 > 这不是心理咨询、不是社交平台、不是表白墙。  
 > 本平台不做心理诊断；出现明确自伤/自杀表达时，内容不会被发布，并返回可立即使用的求助信息。
 
-技术栈：**Node.js 18+ / Express 4 / MongoDB / Mongoose / JavaScript CommonJS**。
+技术栈：**Node.js 20.19+ / Express 4 / MongoDB / Mongoose 9 / JavaScript CommonJS**。
 
 > 前端任务拆分与联调清单：[docs/FRONTEND-HANDOFF.md](docs/FRONTEND-HANDOFF.md)  
 > 组员第一次使用、日常拉取与提交：[TEAM-GUIDE.md](TEAM-GUIDE.md)
@@ -104,7 +104,7 @@
 
 要求：
 
-- Node.js **18.18+**
+- Node.js **20.19+**（推荐 22 LTS）
 - MongoDB **6/7**（本地、Docker 或 Atlas 均可）
 
 ```bash
@@ -112,12 +112,12 @@ npm ci
 cp .env.example .env
 ```
 
-编辑 `.env`，至少修改：
+编辑 `.env`，确认数据库地址即可；生产环境再设置 `AUDIT_HMAC_SECRET`：
 
 ```dotenv
 MONGODB_URI=mongodb://127.0.0.1:27017/xingyu_xinsheng
-# 生产必须换掉；本地也建议换
-AUDIT_HMAC_SECRET=请替换为-openssl-rand-hex-32-生成的随机串
+# 本地可以留空（用开发默认值）；生产必须换掉：openssl rand -hex 32
+AUDIT_HMAC_SECRET=
 ```
 
 启动：
@@ -132,12 +132,13 @@ npm run dev
 ### 3.2 Docker Compose
 
 ```bash
+cp .env.example .env
 # PowerShell: $env:AUDIT_HMAC_SECRET = "..."
 # macOS/Linux: export AUDIT_HMAC_SECRET="$(openssl rand -hex 32)"
 docker compose up --build
 ```
 
-Mongo 数据保存在 `mongo_data` 卷，应用监听 `3000`。
+Compose 内部固定连接它自带的 `mongo` 服务（会覆盖 `.env` 里的 `MONGODB_URI`）；要改用 Atlas，请直接改 `compose.yaml` 里那一行。Mongo 数据保存在 `mongo_data` 卷，应用监听 `3000`。生产模式必须提供非示例的 `AUDIT_HMAC_SECRET`。
 
 ### 3.3 测试
 
@@ -145,7 +146,7 @@ Mongo 数据保存在 `mongo_data` 卷，应用监听 `3000`。
 npm test
 ```
 
-测试会启动一个临时 MongoDB（首次运行会下载二进制），不会碰本地数据库。
+测试会启动一个临时 MongoDB（首次运行会下载二进制），不会碰本地数据库。仓库自带 GitHub Actions（`.github/workflows/test.yml`），Push/PR 会自动跑 `npm run check` 与全量测试。
 
 ---
 
@@ -255,8 +256,8 @@ Content-Type: application/json
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `content` | 是 | 1~500 字 |
-| `emotion` | 是 | `positive` / `negative` / `neutral` |
-| `intensity` | 是 | 1~10 整数 |
+| `emotion` | 否 | `positive` / `negative` / `neutral`，省略时由服务端分析 |
+| `intensity` | 否 | 1~10 整数，省略时由服务端分析 |
 | `isPublic` | 否 | 默认 `false`；`false` = 私密 AI 通道 |
 | `mode` | 否 | `private` / `public`，传入后优先于 `isPublic` |
 | `sceneTag` | 否 | 默认 `other`，枚举见 `/api/meta` |
@@ -555,17 +556,21 @@ Content-Type: application/json
 
 | 模式 | 谁判情绪 | 适用 |
 |---|---|---|
-| `auto`（默认） | 配了 `LLM_*` 就让模型判，本地词表兜底 | 想要更准的标签（词表的短词误命中，「第一行」会被判成喜悦） |
+| `auto`（默认） | 配了 `LLM_*` 就让模型判，本地词表兜底 | 想要更准的标签；模型超时/报错时仍有稳定结果 |
 | `lexicon` | 强制只用本地词表 | 不想把用户写的正文发给模型、离线环境、批量回填 |
 
 **分工是硬性的，不是性能取舍**：
 
 - **危机（`risk.level === 2`）永远由本地规则判定**，命中就直接返回，**不会请求模型**。模型超时、报错、返回垃圾，都不可能让一句危机表达被放行。
 - 模型输出一律当不可信数据：只接受 15 个白名单标签、`valence ∈ [-1,1]`、`arousal ∈ [0,1]`、`polarity` 三枚举；任何一项不合法就整段回退词表。
-- 模型不可用 / 超时（`LLM_ANALYZE_TIMEOUT_MS`，默认 7000ms）/ 配额用尽时，自动回退词表，**发布流程永远不会因此失败**。
+- 模型不可用 / 超时（`LLM_ANALYZE_TIMEOUT_MS`，默认 5000ms）/ 配额用尽时，自动回退词表，**发布流程永远不会因此失败**。
 - 返回值里的 `meta.provider` 会写明这次是 `llm` 还是 `lexicon`，排查时不用猜。
 
 `POST /api/treeholes` 的 `emotion` / `intensity` 现在是**可选**的：省略时由服务端这次分析补齐。这样前端不必为了拿这两个字段先调一次 `/api/analyze` —— 配了模型时那是两次调用、两次计费。
+
+本地词表已经扩写到 15 类、800+ 条，并做了三件事：长词优先（「一个人吃饭」不会被「一个人」重复计分）、语境掩码（「积累」「困难」不算疲惫）、双重否定识别（「没有不开心」不会判成喜悦）。入库的 `analysis.provider` 会记录这份结果来自 `llm` 还是 `lexicon`；启动回填只重算 `lexicon` 的记录，不会覆盖模型判过的结果。
+
+私密树洞的安抚文字不再阻塞发布：先落库并返回本地模板，模型结果在后台补写，下一次读取时生效。
 
 ---
 
@@ -617,7 +622,7 @@ Content-Type: application/json
 
 数据存在服务端意味着：心事和信不再只在这一台电脑里——关掉服务、刷新页面，只要匿名 Cookie 还在，它们都还在。但匿名身份就是 Cookie 里的一个 UUID（见第 4 节）：换浏览器、换设备默认会拿到新的匿名身份，看到的是一片新的空星空，原来的心事和信需要用原来的 `X-Anonymous-Id` 才取得回来。私密手记则相反，它只留在原来那台电脑的浏览器里，换浏览器就没了。
 
-页面里的接口调用统一收在 `seu-echo/api.js`（匿名会话、错误码 → 提示 / 危机卡片的映射都在这里）。树洞发布时，前端会先静默调用 `/api/analyze` 拿到 `polarity` / `valence` / `arousal`，折算成 `emotion` / `intensity` 后再随树洞提交；分析结果只用于给星星上色，不向用户展示，也不决定星点位置（位置沿用 `scene.js` 里那套固定分布）。核心接口如下：
+页面里的接口调用统一收在 `seu-echo/api.js`（匿名会话、错误码 → 提示 / 危机卡片的映射都在这里）。发布心事时前端只提交正文、可见性、场景与校区地点，`emotion` / `intensity` / 情绪坐标全部由服务端一次分析补齐（少一次往返；模型模式下也少一次计费）。`/api/analyze` 现在只给湖畔拾光的「自动识别心情」用，不落库。
 
 ```js
 POST /api/analyze
@@ -658,7 +663,7 @@ await fetch("http://localhost:3000/api/treeholes", {
 
 现在页面实际调用的接口：
 
-- **星海拾语**：打开时 `GET /api/stats/realtime?limit=100` 一把拉齐公开心事（`data.stars[]`，每项含 `id` / `content` / `valence` / `arousal` / `dominantEmotion` / `resonanceCount` / `resonated` / `isMine` / `isLatestMine` / `sceneTagLabel` / `campusLocationLabel` / `publishAt` / `createdAt`）；发布走 `POST /api/analyze` → `POST /api/treeholes`（`isPublic:true`、`mode:'public'`、`sceneTag:'other'`）；「我也有同感」走 `POST /api/treeholes/:id/resonate`（切换式，再点一次取消）；删除自己的心事走 `DELETE /api/treeholes/:id`。
+- **星海拾语**：打开时 `GET /api/stats/realtime?limit=100` 一把拉齐公开心事（`data.stars[]`，每项含 `id` / `content` / `valence` / `arousal` / `dominantEmotion` / `resonanceCount` / `resonated` / `isMine` / `isLatestMine` / `sceneTagLabel` / `campusLocationLabel` / `publishAt` / `createdAt`）；发布走 `POST /api/treeholes`（`isPublic:true`、`mode:'public'`、`campusLocation` 来自页面地点选择）；「我也有同感」走 `POST /api/treeholes/:id/resonate`（切换式，再点一次取消）；删除自己的心事走 `DELETE /api/treeholes/:id`。
 - **湖畔漂信**：寄出的纸信一律进公共漂流池 —— `POST /api/mailbox` **不带 `toId`** 时 `isPool:true`，任何同学都可能捡到；捡信用 `GET /api/mailbox/pool`；回信 `POST /api/mailbox/:id/reply`，回信寄回原信作者；作者用 `GET /api/mailbox/inbox` 收信（`meta.unreadCount` 做菜单角标），用 `GET /api/mailbox/sent` 看自己投出的信，用 `PATCH /api/mailbox/:id/read` 标记已读。
 - **风控仍然生效**：公开内容含手机号、挂人、攻击 → `422 CONTENT_NEEDS_REWRITE`；信件含联系方式 → `422 MAILBOX_BOUNDARY`；危机表达 → `422 CRISIS_SUPPORT`，页面会弹出求助卡片。
 - **限流**：发布心事、点共鸣、删心事共用 write 档 30 次 / 10 分钟；寄信与回信共用 mail 档 20 次 / 小时；全局限流 300 次 / 15 分钟。

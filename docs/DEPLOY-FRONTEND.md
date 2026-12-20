@@ -14,7 +14,7 @@
 
 开发源码见 `seu-echo/`。在该目录运行 `python3 build.py` 即可：它会生成 `seu-echo/SEU-Echo.html`，**同时**写好仓库根目录的 `index.html`，不用再手工复制。
 
-页面自带 CSP（`default-src 'none'` + `connect-src 'self'`），同源部署不用改；如果页面和 API 不在同一个域名 / 端口，记得把 API 地址也加进 `connect-src`，否则 `fetch` 会被浏览器直接拦掉。
+页面自带 CSP，定义在 `seu-echo/layout.html` 里（`default-src 'none'`、`connect-src 'self'`、`img-src data:`、`script-src`/`style-src 'unsafe-inline'`），同源部署不用改。如果页面和 API 不在同一个域名 / 端口，**改 `layout.html` 后重新运行 `python3 seu-echo/build.py`**（直接改 `index.html` 会被下一次构建覆盖），把 API 地址加进 `connect-src`，否则 `fetch` 会被浏览器直接拦掉。
 
 ---
 

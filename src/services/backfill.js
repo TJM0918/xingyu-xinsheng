@@ -23,9 +23,15 @@ const BATCH_SIZE = 200;
 
 function staleFilter() {
   return {
-    $or: [
-      { analysis: { $exists: false } },
-      { "analysis.version": { $ne: ANALYZER_VERSION } },
+    $and: [
+      {
+        $or: [
+          { analysis: { $exists: false } },
+          { "analysis.version": { $ne: ANALYZER_VERSION } },
+        ],
+      },
+      // 模型判过的结果比词表准：版本升级也不要拿词表覆盖它。
+      { "analysis.provider": { $ne: "llm" } },
     ],
   };
 }
@@ -33,6 +39,7 @@ function staleFilter() {
 function toAnalysis(analysis) {
   return {
     version: ANALYZER_VERSION,
+    provider: "lexicon",
     valence: analysis.valence,
     arousal: analysis.arousal,
     dominant: analysis.dominant,

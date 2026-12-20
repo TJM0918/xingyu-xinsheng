@@ -280,7 +280,7 @@ async function markRead(req, res) {
       ],
     },
     { $set: { readAt: new Date() } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!doc) {

@@ -19,8 +19,8 @@ fi
 echo "检测到 Node.js $(node -v)"
 echo
 
-if ! node -e "const v=process.versions.node.split('.').map(Number); process.exit(v[0] < 18 || (v[0] === 18 && v[1] < 18) ? 1 : 0)"; then
-  echo "[错误] Node.js 版本太低，需要 18.18 或更高版本。"
+if ! node -e "const v=process.versions.node.split('.').map(Number); process.exit(v[0] < 20 || (v[0] === 20 && v[1] < 19) ? 1 : 0)"; then
+  echo "[错误] Node.js 版本太低，需要 20.19 或更高版本。"
   echo "请到 https://nodejs.org/zh-cn 安装 LTS 版本。"
   read -r -p "按回车键退出..."
   exit 1

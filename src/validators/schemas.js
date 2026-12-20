@@ -58,7 +58,7 @@ const publishAtSchema = z
 const createTreeholeSchema = z
   .object({
     content: z
-      .string({ required_error: "树洞内容不能为空", invalid_type_error: "树洞内容必须是文本" })
+      .string({ error: "树洞内容必须是文本" })
       .trim()
       .min(1, "树洞内容不能为空")
       .max(500, "树洞内容不能超过 500 字"),

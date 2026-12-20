@@ -62,9 +62,15 @@ async function main() {
 
   const filter = {};
   if (!FORCE_ALL) {
-    filter.$or = [
-      { analysis: { $exists: false } },
-      { "analysis.version": { $ne: ANALYZER_VERSION } },
+    filter.$and = [
+      {
+        $or: [
+          { analysis: { $exists: false } },
+          { "analysis.version": { $ne: ANALYZER_VERSION } },
+        ],
+      },
+      // 与启动回填保持一致：默认不覆盖模型判过的记录
+      { "analysis.provider": { $ne: "llm" } },
     ];
   }
   if (PUBLIC_ONLY) filter.isPublic = true;
@@ -127,6 +133,7 @@ async function main() {
           $set: {
             analysis: {
               version: ANALYZER_VERSION,
+              provider: "lexicon",
               valence: analysis.valence,
               arousal: analysis.arousal,
               dominant: analysis.dominant,

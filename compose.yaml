@@ -15,6 +15,9 @@ services:
     build: .
     restart: unless-stopped
     init: true
+    # .env 里的变量全部注入容器；下面 environment 的显式值优先级更高。
+    env_file:
+      - .env
     depends_on:
       mongo:
         condition: service_healthy
@@ -23,6 +26,8 @@ services:
       PORT: 3000
       # 本地 compose 默认走 HTTP；正式环境请改为 true 并配置 HTTPS
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # compose 里固定连下面的 mongo 服务（会覆盖 .env 的 MONGODB_URI）；
+      # 要改用 Atlas，请把这一行换成自己的连接串。
       MONGODB_URI: mongodb://mongo:27017/xingyu_xinsheng
       # 必须通过 .env / 环境注入，生产环境不可使用示例值
       AUDIT_HMAC_SECRET: ${AUDIT_HMAC_SECRET:?请先设置 AUDIT_HMAC_SECRET}
@@ -30,10 +35,15 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-0}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      API_KEY: ${API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      ANALYZER_MODE: ${ANALYZER_MODE:-auto}
+      LLM_ANALYZE_TIMEOUT_MS: ${LLM_ANALYZE_TIMEOUT_MS:-5000}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-8000}
       CAMPUS_COUNSELING_NAME: ${CAMPUS_COUNSELING_NAME:-东南大学心理健康教育中心}
       CAMPUS_COUNSELING_PHONE: ${CAMPUS_COUNSELING_PHONE:-025-52090277}
       CAMPUS_24H_HOTLINE: ${CAMPUS_24H_HOTLINE:-15251760520}
+      CAMPUS_COUNSELING_NOTE: ${CAMPUS_COUNSELING_NOTE:-}
     ports:
       - "3000:3000"
 

@@ -2,9 +2,10 @@
 
 const Treehole = require("../models/Treehole");
 const Resonance = require("../models/Resonance");
+const config = require("../config");
 const { enforceContent } = require("../services/moderation");
 const { recordModerationEvent } = require("../services/audit");
-const { generateComfort } = require("../services/comfort");
+const { generateComfort, localComfort } = require("../services/comfort");
 const { ANALYZER_VERSION, withSpread } = require("../services/analyzer");
 const { analyzeSmart } = require("../services/llmAnalyzer");
 const { serializeTreehole } = require("../serializers/treehole");
@@ -27,6 +28,7 @@ function toStoredAnalysis(analysis) {
   if (!analysis) return undefined;
   return {
     version: ANALYZER_VERSION,
+    provider: analysis.provider || "lexicon",
     valence: analysis.valence,
     arousal: analysis.arousal,
     dominant: analysis.dominant,
@@ -44,6 +46,21 @@ async function findResonatedIds(anonymousId, ids) {
     .select("treeholeId")
     .lean();
   return new Set(rows.map((row) => String(row.treeholeId)));
+}
+
+/**
+ * 发布响应不等待模型：先返回本地模板，模型结果回来后再覆盖。
+ * 失败只记日志，不影响已经成功的发布。
+ */
+async function upgradeComfort(docId, input) {
+  try {
+    const comfort = await generateComfort(input);
+    if (comfort?.provider === "llm") {
+      await Treehole.updateOne({ _id: docId }, { $set: { comfort } });
+    }
+  } catch (error) {
+    console.warn("[comfort] 后台生成失败：", error.message);
+  }
 }
 
 async function createTreehole(req, res) {
@@ -93,17 +110,24 @@ async function createTreehole(req, res) {
     status: "active",
   });
 
-  if (!isPublic) {
-    doc.comfort = await generateComfort({
-      content: body.content,
-      emotion,
-      intensity,
-      sceneTag: body.sceneTag,
-      riskLevel: inspection.risk.level,
-    });
-  }
+  const comfortInput = {
+    content: body.content,
+    // 安抚文案按 15 类主导情绪选开头；存库的 emotion 仍是三档极性。
+    emotion: analysis.dominant || emotion,
+    intensity,
+    sceneTag: body.sceneTag,
+    riskLevel: inspection.risk.level,
+  };
+
+  // 先给本地模板，保证发布接口不等模型：模型可用时在后台升级成 llm 版本，
+  // 下一次读取这条记录就能看到更贴合的文案。
+  if (!isPublic) doc.comfort = localComfort(comfortInput);
 
   await doc.save();
+
+  if (!isPublic && config.llm.enabled) {
+    upgradeComfort(doc._id, comfortInput);
+  }
 
   res.status(201).json({
     ok: true,

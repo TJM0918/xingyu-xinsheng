@@ -143,7 +143,7 @@ function enforceContent(content, { surface }) {
     throw new AppError(
       422,
       "CRISIS_SUPPORT",
-      "这句话没有被公开。你现在的安全比表达更重要。",
+      "这句话没有被保存。你现在的安全比表达更重要。",
       { support: result.support, reasons: result.reasons }
     );
   }

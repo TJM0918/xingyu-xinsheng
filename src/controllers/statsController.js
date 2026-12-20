@@ -3,7 +3,7 @@
 const Treehole = require("../models/Treehole");
 const Resonance = require("../models/Resonance");
 const config = require("../config");
-const { EMOTIONS, sceneTagLabel } = require("../constants");
+const { EMOTIONS, sceneTagLabel, campusLocationLabel } = require("../constants");
 const {
   addDays,
   enumerateDays,
@@ -333,7 +333,9 @@ async function getRealtimeStats(req, res) {
     Treehole.find(match)
       .sort({ publishAt: -1, _id: -1 })
       .limit(limit)
-      .select("content emotion intensity sceneTag publishAt createdAt analysis resonanceCount +anonymousId")
+      .select(
+        "content emotion intensity sceneTag campusLocation publishAt createdAt analysis resonanceCount +anonymousId"
+      )
       .lean(),
   ]);
 
@@ -383,6 +385,8 @@ async function getRealtimeStats(req, res) {
         intensity: star.intensity,
         sceneTag: star.sceneTag,
         sceneTagLabel: sceneTagLabel(star.sceneTag),
+        campusLocation: star.campusLocation || "unspecified",
+        campusLocationLabel: campusLocationLabel(star.campusLocation),
         // 前端据此把自己发的那颗单独上色，方便在满天星里找回来
         isMine: Boolean(req.anonymousId) && star.anonymousId === req.anonymousId,
         // 只有"上一条我发的"为真：高亮只落在最新那颗上
@@ -499,4 +503,3 @@ async function getSelfCheck(req, res) {
 }
 
 module.exports = { getDailyStats, getWeeklyStats, getRealtimeStats, getSelfCheck };
-

@@ -25,7 +25,7 @@
 
 | 依赖 | 要求 |
 | --- | --- |
-| Node.js | **18.18+**（已验证 18.20.8；推荐 20/22 LTS） |
+| Node.js | **20.19+**（mongoose 9 要求；推荐 22 LTS） |
 | MongoDB | 本地 MongoDB 6/7，或 Docker |
 | 端口 | 默认 `3000`，可改 `PORT` |
 | 网络 | 首次 `npm ci` 需要访问 npm registry |
@@ -220,7 +220,7 @@ error.details.support.campus
 
 #### T2. 发布树洞
 
-- 字段：`content`、`isPublic`、`campusLocation`、`publishAt`；`emotion`、`intensity` 由前端在提交时静默调用 `/api/analyze` 得到，不展示给用户；`sceneTag` 不再由 UI 选择，使用后端默认值。
+- 字段：`content`、`isPublic`、`campusLocation`、`publishAt`；`emotion`、`intensity` 可以省略，由服务端在发布时一次分析补齐（不要再先调 `/api/analyze`，模型模式下那是两次调用）；`sceneTag` 不由 UI 选择，使用默认值。
 - 模式切换：
   - 私密：`isPublic: false`，仅本人可见；
   - 公开 · 即时发布：`isPublic: true`，发布成功后回到天空视图；
@@ -229,7 +229,7 @@ error.details.support.campus
 - 时间胶囊：公开时可选 `publishAt`；私密模式不显示时间选项。
 - 字数：`content` 最大 500 字，当前页面已统一。
 - **验收**：
-  - 私密发布后出现 `comfort.text`，公开列表不出现；
+  - 私密发布后立即出现 `comfort.text`（本地模板；配了模型时后台会再升级），公开列表不出现；
   - 即时公开发布后出现在 `/api/treeholes`，并切回天空视图；
   - 预计时间发布后 `visibility === "scheduled"`，公开列表暂时不出现。
 

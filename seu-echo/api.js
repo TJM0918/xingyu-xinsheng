@@ -1,17 +1,23 @@
 // 与后端通信。页面与 API 由同一个服务同源托管，匿名身份靠 Cookie 自动携带。
 // 公开心事走 /api/stats/realtime 一把拉齐（带 isMine / resonated / 共鸣数），
 // 漂流池信件走 /api/mailbox/pool，湖畔拾光的手记仍然只存在本机，不联网。
-let net={at:0,hidden:[]}
+let net={at:0,hidden:[],ready:false,session:false,sky:false,inbox:false,unread:0,crisisDraft:''}
 
 class ApiError extends Error{
   constructor(code,message,details,status){super(message||'出了点问题，稍后再试一次');this.code=code;this.details=details;this.status=status}
 }
 
-async function api(path,{method='GET',body}={}){
+async function api(path,{method='GET',body,timeout=15000}={}){
+  // 发布要等后端判情绪（最长 5s），但再慢也不能让按钮一直停在「发送中…」。
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
   let res
   try{
-    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'})
-  }catch(e){throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')}
+    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
+  }catch(e){
+    clearTimeout(timer)
+    if(e&&e.name==='AbortError')throw new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
+    throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
+  }finally{clearTimeout(timer)}
   let payload={}
   try{payload=await res.json()}catch{}
   if(!res.ok||payload.ok===false){
@@ -155,10 +161,13 @@ async function refreshInbox(quiet){
 }
 
 // ── 出错时怎么说话 ─────────────────────────────────────────────
-function supportCard(support){
+function supportCard(support,draft){
+  // 危机内容不会被保存：把刚才写下的句子留在页面里，由用户决定要不要放进本地手记。
+  net.crisisDraft=draft||''
   const hot=(support&&support.hotlines||[]).map(h=>'<div class="row"><small>'+esc(h.name)+'</small><span>'+esc(h.phone)+'</span></div>').join('')
   const campus=support&&support.campus?'<div class="row"><small>'+esc(support.campus.name)+'</small><span>'+esc(support.campus.phone)+'</span></div>':''
-  modal('这句话没有被公开','<p>'+esc((support&&support.message)||'先不用一个人扛。请把安全放在第一位。')+'</p>'+hot+campus+'<div class="actions"><button class="primary" onclick="dlg.close()">我知道了</button></div>')
+  const keep=draft?'<button class="outline" onclick="saveCrisisDraft()">把这段话留在湖畔拾光</button>':''
+  modal('这句话没有被保存','<p>'+esc((support&&support.message)||'先不用一个人扛。请把安全放在第一位。')+'</p>'+hot+campus+'<div class="actions">'+keep+'<button class="primary" onclick="dlg.close()">我知道了</button></div>')
 }
 function fail(e){
   const code=(e&&e.code)||''
@@ -170,14 +179,16 @@ function fail(e){
 
 // ── 启动 ────────────────────────────────────────────────────────
 async function boot(){
-  try{
-    await ensureSession()
-    await loadSky()
-    await loadInbox()
-    refreshBadge()
-    net.ready=true
-  }catch(e){
-    net.ready=false
-    fail(e)
-  }
+  // 匿名身份是后面所有请求的前提；它失败才算「整站没连上」。
+  try{await ensureSession();net.session=true}
+  catch(e){net.ready=false;fail(e);return}
+
+  // 星图和收件箱互不牵连：一个挂了不该把另一个也永久关掉。
+  try{await loadSky();net.sky=true}
+  catch(e){net.sky=false;fail(e)}
+  try{await loadInbox();net.inbox=true}
+  catch(e){net.inbox=false;console.warn('收件箱暂时没连上：',e&&e.message)}
+
+  refreshBadge()
+  net.ready=true
 }

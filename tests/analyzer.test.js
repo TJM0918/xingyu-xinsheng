@@ -2,7 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { analyzeText, detectRisk } = require("../src/services/analyzer");
+const { analyzeText, detectRisk, EMOTION_PROFILES } = require("../src/services/analyzer");
 
 test("负面学业表达：有情绪、有主题，但不误报危机", () => {
   const result = analyzeText("明天 C++ 实验和期末机考，真的好焦虑，复习不完了");
@@ -109,4 +109,78 @@ test("唤醒度跟着情绪类型走，而不是只看感叹号", () => {
   const calm = analyzeText("就这样吧，随便了，我无所谓");
   const angry = analyzeText("凭什么又是我，真的很过分！");
   assert.ok(angry.arousal > calm.arousal);
+});
+
+test("词表覆盖：15 类、每类至少 25 个词、总数不少于 500", () => {
+  const labels = Object.keys(EMOTION_PROFILES);
+  assert.equal(labels.length, 15);
+
+  let total = 0;
+  for (const label of labels) {
+    const count = EMOTION_PROFILES[label].words.length;
+    total += count;
+    assert.ok(count >= 25, `「${label}」只有 ${count} 个词，覆盖不足`);
+  }
+  assert.ok(total >= 500, `词表总数只有 ${total}`);
+});
+
+test("长词优先：重叠表达不重复计数", () => {
+  const result = analyzeText("一个人吃饭，食堂好吵");
+  const soloMatches = result.keywords.filter((word) => word.includes("一个人"));
+  assert.equal(soloMatches.length, 1, `重叠词被计了多次：${result.keywords.join("/")}`);
+  assert.ok(result.valence > -0.8, `单条孤独表达不该顶到边界：${result.valence}`);
+});
+
+test("短词与语境：第一行 / 菜 / 酸奶 / 卷子不误判", () => {
+  const code = analyzeText("今天写代码第一行就报错");
+  assert.equal(code.polarity, "neutral");
+  assert.notEqual(code.dominant, "喜悦");
+
+  const food = analyzeText("食堂的菜有点咸，但酸奶好喝");
+  assert.notEqual(food.dominant, "悲伤");
+  assert.notEqual(food.dominant, "自卑");
+
+  assert.equal(analyzeText("卷子发下来，分不高").polarity, "neutral");
+});
+
+test("否定与减弱：不太累 / 没有不开心不会判反", () => {
+  const notTired = analyzeText("我不太累，就是有点困");
+  assert.equal(notTired.dominant, "平静");
+  assert.ok(notTired.valence >= 0, `「不太累」不该是负面：${notTired.valence}`);
+
+  const doubleNegative = analyzeText("没有不开心，只是有点累");
+  assert.notEqual(doubleNegative.dominant, "喜悦", "双重否定不该被当成喜悦");
+});
+
+test("dominant 与 emotions[0] 永远一致（15 类抽样）", () => {
+  const texts = [
+    "今天写代码第一行就报错",
+    "食堂的菜有点咸，但酸奶好喝",
+    "一个人吃饭，食堂好吵",
+    "拿到 offer 了，特别开心",
+    "期末机考和实验挤在一起，有点喘不过气",
+    "室友帮我带了饭，还挺暖的",
+    "想开了，翻篇了，不纠结了",
+    "被当众点名批评，好丢人",
+    "跟爸妈打电话，没敢说挂科",
+    "什么都不想做，刷手机到天亮",
+  ];
+
+  for (const text of texts) {
+    const result = analyzeText(text);
+    assert.equal(result.dominant, result.emotions[0].label, text);
+  }
+});
+
+test("混合情绪不让喜悦盖过明显的难受", () => {
+  const result = analyzeText("拿到offer了，但一想到要去外地就慌");
+  assert.equal(result.dominant, "焦虑");
+  assert.ok(result.emotions.some((item) => item.label === "焦虑"));
+});
+
+test("危机优先：附带「开心」也不能把主导情绪标成喜悦", () => {
+  const result = analyzeText("我不想活了，但今天实验做完了，有点开心");
+  assert.equal(result.risk.level, 2);
+  assert.notEqual(result.dominant, "喜悦");
+  assert.equal(result.emotions[0].label, result.dominant);
 });
