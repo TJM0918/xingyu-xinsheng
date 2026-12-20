@@ -148,6 +148,20 @@ npm test
 
 测试会启动一个临时 MongoDB（首次运行会下载二进制），不会碰本地数据库。仓库自带 GitHub Actions（`.github/workflows/test.yml`），Push/PR 会自动跑 `npm run check` 与全量测试。
 
+### 3.4 维护脚本（可选）
+
+```bash
+# 预览：清理正文里带「线上验收 / 线上回归 / 验收漂流」的历史数据
+MONGODB_URI="mongodb+srv://..." node scripts/purge-acceptance.js
+# 确认后真正删除（生产环境再加 --yes）
+MONGODB_URI="mongodb+srv://..." NODE_ENV=production node scripts/purge-acceptance.js --apply --yes
+
+# 模拟真实用户：每条使用独立匿名 UUID，向指定实例写入校园心事与漂流信
+node scripts/seed-demo.js --base https://xingyu-xinsheng.onrender.com --posts 12 --letters 4 --apply
+```
+
+两个脚本（`npm run purge:acceptance` / `npm run seed:demo`）都默认只预览；连接串只从 `MONGODB_URI` 读取，任何情况下都不写进仓库。
+
 ---
 
 ## 4. 匿名身份
