@@ -63,6 +63,11 @@ return
  return
  }
 const created=await publishWish(text,place)
+// 服务端已经确认写入，先把弹层关掉再做本地记账：
+// 后面任何一步出错，都不该让用户以为没发出去而再点一次。
+dlg.close()
+// dialog.close() 不会清空内容，按钮状态要复原，免得 DOM 里留着一个「发送中…」
+btn.disabled=false;btn.textContent=label
 const item=starToItem(created)
 item.mine=true
 // 刚发的这颗立刻当主星高亮，不用等服务端回传 isLatestMine
@@ -72,7 +77,8 @@ pub.push(item)
 state.copy=q('#archive').checked
 tips.read=1;tips.write=1
 if(state.copy)priv.push({...item,day:dayKey(new Date()),archived:true,responses:[]})
-save();dirty=true;effect(item,true)
+save()
+dirty=true;effect(item,true)
 toast2('你的心事落在了这片星空里')
 setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
 }catch(err){fail(err);btn.disabled=false;btn.textContent=label;return}
