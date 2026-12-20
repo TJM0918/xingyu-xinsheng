@@ -94,7 +94,7 @@ function mode(k){
  else if(change){depth=to;solar=up;transit=null}
  document.querySelectorAll('#lab nav button').forEach((b,i)=>{b.classList.toggle('active',i===k);b.setAttribute('aria-pressed',i===k)})
  q('nav').style.setProperty('--at',k*100+'%')
- const title=['今晚，过得怎么样？','有一封信，随波而来','留一点时间给自己'][k]
+ const title=['今晚，过得如何？','有一封信，随波而来','留一点时间给自己'][k]
  ui.innerHTML='<div class="hero"><small>'+['九龙湖星夜','湖心邮局','九龙湖'][k]+'</small><h1>'+title+'</h1></div><div class="bottom"><div class="group"><button hidden id="browse"></button><button class="primary" onclick="compose()">'+['✧　写下心事','✧　寄一封信','＋　写篇手记'][k]+'</button></div></div>'
  q('#tip').hidden=true;mouse={};flash=null
  document.body.classList.toggle('journal',k===2)
@@ -105,7 +105,7 @@ function mode(k){
  if(k===0&&net.ready&&Date.now()-net.at>30000)refreshSky(true).catch(()=>{})
  if(k===1&&net.session){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
 }
-function aboutLab(){modal('星语心声 · 四时','<p>星海拾语与湖畔漂信会同步到校园信箱：你点亮的心事，其他同学能看到；你投出的纸船，会漂到某个人手里。湖畔拾光里的私密手记只保存在这台设备上，未加密，也不会发给任何人。</p><p>公开的心事和信件请只写自己的感受，不要留下手机号、社交账号，也不要指向具体的人。遇到需要立即帮助的内容，你会看到求助信息，那句话不会被保存。</p><p>手机上滑或双击空白天空进入观星，双指或滚轮放大；放大后双击空白复位，点「回到湖畔」退出。轻触纸船拆信，回过的信会在本次浏览里标记「已回信」。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
+function aboutLab(){modal('星语心声','<p>你点亮的心事，其他同学能看到；你投出的纸船，会漂到某个人手里；私密手记只保存在这台设备上。</p><p>不要留下手机号、社交账号。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
 function enter(){q('#opening')?.remove();dirty=true}
 function replay(){try{sessionStorage.removeItem('tide-intro')}catch{}dlg.close();mode(0);document.body.append(intro.cloneNode(true));showIntro()}
 const intro=q('#opening').cloneNode(true)

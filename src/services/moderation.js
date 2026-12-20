@@ -130,9 +130,9 @@ function inspectContent(content, { surface }) {
 
 const MESSAGES = {
   public:
-    "这段文字里可能包含具体身份信息，或正在指向某个人。这里可以放下自己的感受，但不要挂人、曝光或留下联系方式。试试只写“我经历了什么”。",
+    "可能包含具体身份信息",
   mailbox:
-    "信件里不要留下手机号、社交账号等联系方式，也不要指向具体个人。这里可以短暂地交换感受，但不做社交撮合。",
+    "不要留下手机号、社交账号等联系方式",
 };
 
 function enforceContent(content, { surface }) {
@@ -143,7 +143,7 @@ function enforceContent(content, { surface }) {
     throw new AppError(
       422,
       "CRISIS_SUPPORT",
-      "这句话没有被保存。你现在的安全比表达更重要。",
+      "您现在的安全值得注意！",
       { support: result.support, reasons: result.reasons }
     );
   }

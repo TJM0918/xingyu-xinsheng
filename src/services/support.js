@@ -9,13 +9,13 @@ const config = require("../config");
 function buildCrisisSupport() {
   return {
     kind: "crisis_support",
-    title: "这句话里有需要被认真接住的信号",
+    title: "你现在可能真的挺难受的",
     message:
-      "先不用一个人扛。请把安全放在第一位：如果你可能马上伤害自己，请立刻联系身边可信任的人、拨打 120，或前往最近的急诊。",
+      "不用自己硬撑着。要是这会儿觉得快控制不住、可能会伤害到自己，先别一个人待着，赶紧找个信得过的人陪着，或者直接打 120、去最近的医院急诊。",
     actions: [
-      "先把手机放下，去一个有其他人的地方，告诉一个人你现在不太好。",
-      "如果危险就在眼前，请拨打 110 或 120。",
-      "你不需要等到“足够严重”才值得被帮助。",
+      "先放下手机，走到有人的地方去，找个人直接说一句“我现在状态不太好”。",
+      "要是情况很紧急，别犹豫，直接打 110 或 120。",
+      "不用等到真扛不住了才去找人帮，现在觉得难受就已经够了。",
     ],
     hotlines: [
       {
@@ -40,14 +40,14 @@ function buildCrisisSupport() {
       note: config.support.campusNote,
     },
     disclaimer:
-      "星语心声不是心理咨询或医疗平台。这段信息不能替代专业帮助，但可以陪你走到下一步。",
+      "星语心声不是心理咨询或医疗平台，这些信息替代不了专业帮助，只是希望你真需要的时候能很快找到人。",
   };
 }
 
 function buildSupportResources() {
   return {
-    title: "如果此刻不太好",
-    message: "你不需要先证明自己“够严重”，才配得到帮助。",
+    title: "要是这会儿心里不太好受",
+    message: "哪怕只是觉得有点撑不住，也完全可以找人聊聊，打个电话也没什么。",
     hotlines: buildCrisisSupport().hotlines,
     campus: buildCrisisSupport().campus,
     disclaimer: buildCrisisSupport().disclaimer,
