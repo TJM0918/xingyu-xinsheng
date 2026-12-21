@@ -60,3 +60,26 @@ test("api：正常响应和业务错误保持原契约", async () => {
   const offline = loadApi(async () => { throw new TypeError("fetch failed"); });
   await assert.rejects(offline.api("/api/treeholes"), (error) => error.code === "NETWORK");
 });
+
+test("api：外部取消会真正中止底层请求，并与超时区分", async () => {
+  let aborted = false;
+  const harness = loadApi((url, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener("abort", () => {
+      aborted = true;
+      const error = new Error("The operation was aborted");
+      error.name = "AbortError";
+      reject(error);
+    }, { once: true });
+  }));
+  const controller = new AbortController();
+  const pending = harness.api("/api/treeholes", {
+    method: "POST",
+    body: { content: "测试" },
+    signal: controller.signal,
+    timeout: 5000,
+  });
+  controller.abort();
+
+  await assert.rejects(pending, (error) => error.code === "ABORTED");
+  assert.equal(aborted, true, "外部取消应透传到 fetch 的 AbortSignal");
+});

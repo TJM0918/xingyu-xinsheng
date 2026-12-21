@@ -6,7 +6,19 @@ const { analyzeSmart } = require("../services/llmAnalyzer");
 async function analyze(req, res) {
   const started = process.hrtime.bigint();
   // 配了 LLM 就让模型判情绪；危机等级仍由本地规则给出，模型无权放行
-  const data = await analyzeSmart(req.validated.body.text);
+  const controller = new AbortController();
+  const abortOnClose = () => {
+    if (!res.writableEnded) controller.abort();
+  };
+  res.on("close", abortOnClose);
+  let data;
+  try {
+    data = await analyzeSmart(req.validated.body.text, { signal: controller.signal });
+  } finally {
+    res.off("close", abortOnClose);
+  }
+  if (controller.signal.aborted || res.destroyed) return;
+
   const latencyMs = Number(process.hrtime.bigint() - started) / 1e6;
 
   // 与现有前端契约保持一致：payload.data + payload.meta.mode。

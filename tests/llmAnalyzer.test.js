@@ -169,6 +169,30 @@ test("extractContent：兼容代码块、数组分段与前后废话", () => {
   assert.equal(extractContent({ choices: [] }), "");
 });
 
+test("调用方取消时立即中止上游模型请求并回退词表", async () => {
+  let upstreamSignal;
+  global.fetch = (url, options) => {
+    upstreamSignal = options.signal;
+    return new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        reject(error);
+      }, { once: true });
+    });
+  };
+
+  const controller = new AbortController();
+  const started = Date.now();
+  const pending = analyzeSmart("烦死了，气死我了", { signal: controller.signal });
+  setTimeout(() => controller.abort(), 20);
+  const result = await pending;
+
+  assert.equal(result.provider, "lexicon");
+  assert.equal(upstreamSignal.aborted, true, "上游 fetch 的 signal 也应被中止");
+  assert.ok(Date.now() - started < 1000, "不应等到默认的模型超时");
+});
+
 test("ANALYZER_MODE=lexicon 时完全不请求模型", async () => {
   // 单独起一个进程验证，因为 config 在 require 时就冻结了
   const { execFileSync } = require("node:child_process");

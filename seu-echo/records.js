@@ -39,6 +39,67 @@ const hint=[
 '投入漂流池 · 任何同学都可能读到 · 请不要写联系方式',
 '湖畔拾光 · 只存在这台设备上，未加密'
 ]
+let wishTask=null
+function abortWishTask(){const task=wishTask;wishTask=null;if(task)task.ctrl.abort()}
+function cancelWishRecognition(){abortWishTask();if(dlg.open)dlg.close()}
+if(typeof dlg!=='undefined'&&dlg.addEventListener)dlg.addEventListener('close',()=>{if(wishTask)abortWishTask()})
+
+function showWishRecognizing(){
+ modal('正在识别','<div class="wish-state" role="status" aria-live="polite"><div class="wish-orbit" aria-hidden="true"><b>✦</b></div><p>正在识别你的心事…</p><small>识别完成后，星星才会亮起。请稍等片刻。</small></div><div class="actions"><button type="button" class="outline" id="wish-cancel">取消发布</button></div>')
+ q('#wish-cancel').onclick=cancelWishRecognition
+}
+function editWishDraft(draft){
+ return Promise.resolve(compose()).then(()=>{
+  const ta=q('#draft textarea')
+  if(ta){ta.value=draft.text;ta.focus()}
+  const placeSelect=q('#draft select')
+  if(placeSelect&&draft.place)placeSelect.value=draft.place
+  const archive=q('#archive')
+  if(archive)archive.checked=draft.copy
+ })
+}
+function showWishFailure(draft,err){
+ const timedOut=err&&err.code==='TIMEOUT'
+ const detail=timedOut?'识别用时太久，这次没有发布。':((err&&err.message)||'这次没有发布成功，请重试。')
+ const tip=timedOut?'已终止本次识别，你的内容还在，可以直接重试。':'你的内容还在，可以直接重试。'
+ modal('发布失败，请重试','<div class="wish-state wish-failed" role="alert"><div class="wish-orbit failed" aria-hidden="true"><b>!</b></div><p>'+esc(detail)+'</p><small>'+tip+'</small></div><div class="actions"><button type="button" class="outline" id="wish-edit">返回修改</button><button type="button" class="primary" id="wish-retry">重试发布</button></div>')
+ q('#wish-edit').onclick=()=>editWishDraft(draft)
+ q('#wish-retry').onclick=()=>submitWish(draft)
+}
+async function submitWish(draft){
+ // 每次发布独立持有取消器：重试/取消/关闭弹层都会中止上一轮识别，避免迟到响应把星星补出来。
+ if(wishTask)abortWishTask()
+ const task={ctrl:new AbortController()}
+ wishTask=task
+ showWishRecognizing()
+ let created
+ try{
+  created=await publishWish(draft.text,draft.place,{signal:task.ctrl.signal})
+ }catch(err){
+  if(wishTask!==task)return
+  wishTask=null
+  if(err&&err.code==='CRISIS_SUPPORT'){supportCard(err.details&&err.details.support,draft.text);return}
+  if(err&&(err.code==='CONTENT_NEEDS_REWRITE'||err.code==='MAILBOX_BOUNDARY')){fail(err);return}
+  showWishFailure(draft,err);return
+ }
+ if(wishTask!==task)return
+ wishTask=null
+ dlg.close()
+ const item=starToItem(created)
+ item.mine=true
+ // 刚发的这颗立刻当主星高亮，不用等服务端回传 isLatestMine
+ for(const s of pub)s.latest=false
+ item.latest=true
+ pub.push(item)
+ state.copy=draft.copy
+ tips.read=1;tips.write=1
+ if(state.copy)priv.push({...item,day:dayKey(new Date()),archived:true,responses:[]})
+ save()
+ dirty=true;effect(item,true)
+ toast2('你的心事落在了这片星空里')
+ setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
+}
+
 async function compose(reply=false){
 const mail=view===1
 const note=reply?'只回给寄这封信的同学 · 请不要写联系方式':hint[view]
@@ -51,10 +112,11 @@ modal(title,'<form id="draft">'+placeSelect+'<textarea maxlength="300" required 
 if(view===2)writing()
 q('#draft').onsubmit=async e=>{
 e.preventDefault()
-let text=q('#draft textarea').value.trim(),place=q('#draft select')?.value
-if(!text)return q('#draft textarea').focus()
-const btn=q('#draft .primary'),label=btn.textContent
-btn.disabled=true;btn.textContent='发送中…'
+ let text=q('#draft textarea').value.trim(),place=q('#draft select')?.value
+ if(!text)return q('#draft textarea').focus()
+ if(view===0)return submitWish({text,place,copy:q('#archive').checked})
+ const btn=q('#draft .primary'),label=btn.textContent
+ btn.disabled=true;btn.textContent='发送中…'
 try{
 if(mail){
 if(reply){
@@ -77,25 +139,6 @@ return
  if(picked<0)refineJournal(item,text)
  return
  }
-const created=await publishWish(text,place)
-// 服务端已经确认写入，先把弹层关掉再做本地记账：
-// 后面任何一步出错，都不该让用户以为没发出去而再点一次。
-dlg.close()
-// dialog.close() 不会清空内容，按钮状态要复原，免得 DOM 里留着一个「发送中…」
-btn.disabled=false;btn.textContent=label
-const item=starToItem(created)
-item.mine=true
-// 刚发的这颗立刻当主星高亮，不用等服务端回传 isLatestMine
-for(const s of pub)s.latest=false
-item.latest=true
-pub.push(item)
-state.copy=q('#archive').checked
-tips.read=1;tips.write=1
-if(state.copy)priv.push({...item,day:dayKey(new Date()),archived:true,responses:[]})
-save()
-dirty=true;effect(item,true)
-toast2('你的心事落在了这片星空里')
-setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
 }catch(err){
  if(err&&err.code==='CRISIS_SUPPORT'){
   // 内容不会被保存，但别让用户白写：支持卡片里给一个「存进本地手记」的出口。

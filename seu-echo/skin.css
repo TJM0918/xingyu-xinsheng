@@ -106,3 +106,18 @@
 #sheet .echoBtn{position:relative;overflow:hidden}
 #sheet .echoBtn{background:linear-gradient(110deg,#f6cf97,#fff0d0 44%,#ebbf83)!important;transition:transform .15s}
 #sheet .echoBtn:active{transform:scale(.965)}
+
+#sheet .wish-state{display:grid;justify-items:center;text-align:center;padding:10px 0 6px}
+#sheet .wish-orbit{position:relative;display:grid;place-items:center;width:92px;height:92px;margin:2px 0 15px}
+#sheet .wish-orbit:before,#sheet .wish-orbit:after{content:'';position:absolute;border-radius:50%}
+#sheet .wish-orbit:before{inset:0;border:1px solid #ffdd9b2e;border-top-color:#ffdc9b;border-right-color:#ffdc9b99;animation:wish-spin 1.8s linear infinite}
+#sheet .wish-orbit:after{inset:13px;border:1px dashed #b9d8ff4d;animation:wish-spin 4.2s linear infinite reverse}
+#sheet .wish-orbit b{font:26px/1 "Songti SC",serif;color:#ffe2aa;text-shadow:0 0 22px #ffd076cc;animation:wish-glow 1.5s ease-in-out infinite}
+#sheet .wish-state p{font:20px/1.7 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.06em;color:#fff2df;margin:0 0 4px}
+#sheet .wish-state small{max-width:310px;font:12.5px/1.8 system-ui;letter-spacing:.05em;color:#b9cbe8}
+#sheet .wish-orbit.failed:before{border-color:#ffb48638;border-top-color:#ffbe8d;animation:none}
+#sheet .wish-orbit.failed:after{border-color:#ffb48638;animation:none}
+#sheet .wish-orbit.failed b{font:600 25px/1 system-ui;color:#ffd0a3;text-shadow:0 0 18px #ffb48680;animation:none}
+#sheet .wish-failed p{font-size:18px;line-height:1.75}
+@keyframes wish-spin{to{transform:rotate(360deg)}}
+@keyframes wish-glow{50%{opacity:.55;transform:scale(.84)}}

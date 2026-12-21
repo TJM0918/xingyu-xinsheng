@@ -90,7 +90,20 @@ async function createTreehole(req, res) {
   // 情绪由模型判（配了 LLM 时），危机等级仍由本地规则给出。
   // 前端可以不传 emotion / intensity —— 那样就完全以这次分析为准，
   // 不必先调一次 /api/analyze 再发布（模型模式下那是两次调用）。
-  const analysis = await analyzeSmart(body.content);
+  // 客户端超时/取消后连接会关闭：把取消传给模型请求，并停止落库，避免「前端说失败，后台却发出去了」。
+  const controller = new AbortController();
+  const abortOnClose = () => {
+    if (!res.writableEnded) controller.abort();
+  };
+  res.on("close", abortOnClose);
+  let analysis;
+  try {
+    analysis = await analyzeSmart(body.content, { signal: controller.signal });
+  } finally {
+    res.off("close", abortOnClose);
+  }
+  if (controller.signal.aborted || res.destroyed) return;
+
   const emotion = body.emotion || analysis.polarity;
   const intensity =
     body.intensity ??

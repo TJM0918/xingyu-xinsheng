@@ -123,8 +123,12 @@ function normalizeLlmResult(raw) {
   };
 }
 
-async function requestLlmAnalysis(text) {
+async function requestLlmAnalysis(text, signal) {
+  if (signal?.aborted) return null;
+
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener("abort", abortFromCaller, { once: true });
   const timer = setTimeout(() => controller.abort(), config.analyzer.llmTimeoutMs);
 
   try {
@@ -165,6 +169,7 @@ async function requestLlmAnalysis(text) {
     return null;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
@@ -207,14 +212,14 @@ function llmReady() {
  * 对外唯一入口。永远返回与 analyzeText 同形状的结果，永远不会抛错。
  * 返回体额外带 provider（"llm" | "lexicon"）便于排查到底谁算的。
  */
-async function analyzeSmart(rawText) {
+async function analyzeSmart(rawText, { signal } = {}) {
   const base = analyzeText(rawText);
 
   // 危机优先，且不接受任何"模型说没事"的翻案
   if (base.risk.level === 2) return { ...base, provider: "lexicon" };
-  if (!llmReady()) return { ...base, provider: "lexicon" };
+  if (!llmReady() || signal?.aborted) return { ...base, provider: "lexicon" };
 
-  const llm = await requestLlmAnalysis(rawText);
+  const llm = await requestLlmAnalysis(rawText, signal);
   if (!llm) return { ...base, provider: "lexicon" };
 
   return merge(base, llm);

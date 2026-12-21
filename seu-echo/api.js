@@ -7,23 +7,27 @@ class ApiError extends Error{
   constructor(code,message,details,status){super(message||'出了点问题，稍后再试一次');this.code=code;this.details=details;this.status=status}
 }
 
-async function api(path,{method='GET',body,timeout=15000}={}){
+async function api(path,{method='GET',body,timeout=15000,signal}={}){
   // 发布要等后端判情绪（最长 5s），但再慢也不能让按钮一直停在「发送中…」。
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
-  const timedOut=()=>new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
+  const ctrl=new AbortController(),abortFromCaller=()=>ctrl.abort()
+  let expired=false
+  if(signal?.aborted)ctrl.abort()
+  else signal?.addEventListener('abort',abortFromCaller,{once:true})
+  const timer=setTimeout(()=>{expired=true;ctrl.abort()},timeout)
+  const aborted=()=>expired?new ApiError('TIMEOUT','等太久了，先看看网络再试一次'):new ApiError('ABORTED','已取消发布')
   try{
     let res
     try{
       res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
     }catch(e){
-      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw aborted()
       throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
     }
     let payload={}
     try{payload=await res.json()}
     catch(e){
       // 计时器要覆盖到读完响应体：只收到响应头但正文一直不到，同样不能无限等。
-      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw aborted()
     }
     if(!res.ok||payload.ok===false){
       const err=payload.error||{}
@@ -32,6 +36,7 @@ async function api(path,{method='GET',body,timeout=15000}={}){
     return payload
   }finally{
     clearTimeout(timer)
+    signal?.removeEventListener('abort',abortFromCaller)
   }
 }
 
@@ -59,6 +64,8 @@ async function analyzeMood(text){
 }
 
 // ── 星空：公开心事 ─────────────────────────────────────────────
+// 公开心事必须等情绪识别完成才落库；超过这个时间客户端主动中止，并允许用户重试。
+const WISH_PUBLISH_TIMEOUT=10000
 function starToItem(s){
   const v=typeof s.valence==='number'?s.valence:0,a=typeof s.arousal==='number'?s.arousal:.5
   return{
@@ -92,8 +99,8 @@ async function loadSky(){
 // 发布一条公开心事。情绪与强度由服务端分析给出，这里只发正文 ——
 // 配了模型时少一次往返（否则会为了拿 emotion/intensity 先调一次 /api/analyze）。
 // 危机内容由服务端直接返回 422 CRISIS_SUPPORT，交给 fail() 弹求助卡片。
-async function publishWish(text,place){
-  const p=await api('/api/treeholes',{method:'POST',body:{content:text,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'}})
+async function publishWish(text,place,{signal,timeout=WISH_PUBLISH_TIMEOUT}={}){
+  const p=await api('/api/treeholes',{method:'POST',body:{content:text,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'},signal,timeout})
   return p.data
 }
 async function toggleResonate(id){

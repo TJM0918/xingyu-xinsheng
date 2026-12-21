@@ -318,6 +318,21 @@ body>#world,body>#opening{display:block!important;position:fixed;inset:0}
 #sheet .echoBtn{background:linear-gradient(110deg,#f6cf97,#fff0d0 44%,#ebbf83)!important;transition:transform .15s}
 #sheet .echoBtn:active{transform:scale(.965)}
 
+#sheet .wish-state{display:grid;justify-items:center;text-align:center;padding:10px 0 6px}
+#sheet .wish-orbit{position:relative;display:grid;place-items:center;width:92px;height:92px;margin:2px 0 15px}
+#sheet .wish-orbit:before,#sheet .wish-orbit:after{content:'';position:absolute;border-radius:50%}
+#sheet .wish-orbit:before{inset:0;border:1px solid #ffdd9b2e;border-top-color:#ffdc9b;border-right-color:#ffdc9b99;animation:wish-spin 1.8s linear infinite}
+#sheet .wish-orbit:after{inset:13px;border:1px dashed #b9d8ff4d;animation:wish-spin 4.2s linear infinite reverse}
+#sheet .wish-orbit b{font:26px/1 "Songti SC",serif;color:#ffe2aa;text-shadow:0 0 22px #ffd076cc;animation:wish-glow 1.5s ease-in-out infinite}
+#sheet .wish-state p{font:20px/1.7 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.06em;color:#fff2df;margin:0 0 4px}
+#sheet .wish-state small{max-width:310px;font:12.5px/1.8 system-ui;letter-spacing:.05em;color:#b9cbe8}
+#sheet .wish-orbit.failed:before{border-color:#ffb48638;border-top-color:#ffbe8d;animation:none}
+#sheet .wish-orbit.failed:after{border-color:#ffb48638;animation:none}
+#sheet .wish-orbit.failed b{font:600 25px/1 system-ui;color:#ffd0a3;text-shadow:0 0 18px #ffb48680;animation:none}
+#sheet .wish-failed p{font-size:18px;line-height:1.75}
+@keyframes wish-spin{to{transform:rotate(360deg)}}
+@keyframes wish-glow{50%{opacity:.55;transform:scale(.84)}}
+
 </style>
 <script>
 // 与后端通信。页面与 API 由同一个服务同源托管，匿名身份靠 Cookie 自动携带。
@@ -329,23 +344,27 @@ class ApiError extends Error{
   constructor(code,message,details,status){super(message||'出了点问题，稍后再试一次');this.code=code;this.details=details;this.status=status}
 }
 
-async function api(path,{method='GET',body,timeout=15000}={}){
+async function api(path,{method='GET',body,timeout=15000,signal}={}){
   // 发布要等后端判情绪（最长 5s），但再慢也不能让按钮一直停在「发送中…」。
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
-  const timedOut=()=>new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
+  const ctrl=new AbortController(),abortFromCaller=()=>ctrl.abort()
+  let expired=false
+  if(signal?.aborted)ctrl.abort()
+  else signal?.addEventListener('abort',abortFromCaller,{once:true})
+  const timer=setTimeout(()=>{expired=true;ctrl.abort()},timeout)
+  const aborted=()=>expired?new ApiError('TIMEOUT','等太久了，先看看网络再试一次'):new ApiError('ABORTED','已取消发布')
   try{
     let res
     try{
       res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
     }catch(e){
-      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw aborted()
       throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
     }
     let payload={}
     try{payload=await res.json()}
     catch(e){
       // 计时器要覆盖到读完响应体：只收到响应头但正文一直不到，同样不能无限等。
-      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw aborted()
     }
     if(!res.ok||payload.ok===false){
       const err=payload.error||{}
@@ -354,6 +373,7 @@ async function api(path,{method='GET',body,timeout=15000}={}){
     return payload
   }finally{
     clearTimeout(timer)
+    signal?.removeEventListener('abort',abortFromCaller)
   }
 }
 
@@ -381,6 +401,8 @@ async function analyzeMood(text){
 }
 
 // ── 星空：公开心事 ─────────────────────────────────────────────
+// 公开心事必须等情绪识别完成才落库；超过这个时间客户端主动中止，并允许用户重试。
+const WISH_PUBLISH_TIMEOUT=10000
 function starToItem(s){
   const v=typeof s.valence==='number'?s.valence:0,a=typeof s.arousal==='number'?s.arousal:.5
   return{
@@ -414,8 +436,8 @@ async function loadSky(){
 // 发布一条公开心事。情绪与强度由服务端分析给出，这里只发正文 ——
 // 配了模型时少一次往返（否则会为了拿 emotion/intensity 先调一次 /api/analyze）。
 // 危机内容由服务端直接返回 422 CRISIS_SUPPORT，交给 fail() 弹求助卡片。
-async function publishWish(text,place){
-  const p=await api('/api/treeholes',{method:'POST',body:{content:text,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'}})
+async function publishWish(text,place,{signal,timeout=WISH_PUBLISH_TIMEOUT}={}){
+  const p=await api('/api/treeholes',{method:'POST',body:{content:text,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'},signal,timeout})
   return p.data
 }
 async function toggleResonate(id){
@@ -564,6 +586,67 @@ const hint=[
 '投入漂流池 · 任何同学都可能读到 · 请不要写联系方式',
 '湖畔拾光 · 只存在这台设备上，未加密'
 ]
+let wishTask=null
+function abortWishTask(){const task=wishTask;wishTask=null;if(task)task.ctrl.abort()}
+function cancelWishRecognition(){abortWishTask();if(dlg.open)dlg.close()}
+if(typeof dlg!=='undefined'&&dlg.addEventListener)dlg.addEventListener('close',()=>{if(wishTask)abortWishTask()})
+
+function showWishRecognizing(){
+ modal('正在识别','<div class="wish-state" role="status" aria-live="polite"><div class="wish-orbit" aria-hidden="true"><b>✦</b></div><p>正在识别你的心事…</p><small>识别完成后，星星才会亮起。请稍等片刻。</small></div><div class="actions"><button type="button" class="outline" id="wish-cancel">取消发布</button></div>')
+ q('#wish-cancel').onclick=cancelWishRecognition
+}
+function editWishDraft(draft){
+ return Promise.resolve(compose()).then(()=>{
+  const ta=q('#draft textarea')
+  if(ta){ta.value=draft.text;ta.focus()}
+  const placeSelect=q('#draft select')
+  if(placeSelect&&draft.place)placeSelect.value=draft.place
+  const archive=q('#archive')
+  if(archive)archive.checked=draft.copy
+ })
+}
+function showWishFailure(draft,err){
+ const timedOut=err&&err.code==='TIMEOUT'
+ const detail=timedOut?'识别用时太久，这次没有发布。':((err&&err.message)||'这次没有发布成功，请重试。')
+ const tip=timedOut?'已终止本次识别，你的内容还在，可以直接重试。':'你的内容还在，可以直接重试。'
+ modal('发布失败，请重试','<div class="wish-state wish-failed" role="alert"><div class="wish-orbit failed" aria-hidden="true"><b>!</b></div><p>'+esc(detail)+'</p><small>'+tip+'</small></div><div class="actions"><button type="button" class="outline" id="wish-edit">返回修改</button><button type="button" class="primary" id="wish-retry">重试发布</button></div>')
+ q('#wish-edit').onclick=()=>editWishDraft(draft)
+ q('#wish-retry').onclick=()=>submitWish(draft)
+}
+async function submitWish(draft){
+ // 每次发布独立持有取消器：重试/取消/关闭弹层都会中止上一轮识别，避免迟到响应把星星补出来。
+ if(wishTask)abortWishTask()
+ const task={ctrl:new AbortController()}
+ wishTask=task
+ showWishRecognizing()
+ let created
+ try{
+  created=await publishWish(draft.text,draft.place,{signal:task.ctrl.signal})
+ }catch(err){
+  if(wishTask!==task)return
+  wishTask=null
+  if(err&&err.code==='CRISIS_SUPPORT'){supportCard(err.details&&err.details.support,draft.text);return}
+  if(err&&(err.code==='CONTENT_NEEDS_REWRITE'||err.code==='MAILBOX_BOUNDARY')){fail(err);return}
+  showWishFailure(draft,err);return
+ }
+ if(wishTask!==task)return
+ wishTask=null
+ dlg.close()
+ const item=starToItem(created)
+ item.mine=true
+ // 刚发的这颗立刻当主星高亮，不用等服务端回传 isLatestMine
+ for(const s of pub)s.latest=false
+ item.latest=true
+ pub.push(item)
+ state.copy=draft.copy
+ tips.read=1;tips.write=1
+ if(state.copy)priv.push({...item,day:dayKey(new Date()),archived:true,responses:[]})
+ save()
+ dirty=true;effect(item,true)
+ toast2('你的心事落在了这片星空里')
+ setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
+}
+
 async function compose(reply=false){
 const mail=view===1
 const note=reply?'只回给寄这封信的同学 · 请不要写联系方式':hint[view]
@@ -576,10 +659,11 @@ modal(title,'<form id="draft">'+placeSelect+'<textarea maxlength="300" required 
 if(view===2)writing()
 q('#draft').onsubmit=async e=>{
 e.preventDefault()
-let text=q('#draft textarea').value.trim(),place=q('#draft select')?.value
-if(!text)return q('#draft textarea').focus()
-const btn=q('#draft .primary'),label=btn.textContent
-btn.disabled=true;btn.textContent='发送中…'
+ let text=q('#draft textarea').value.trim(),place=q('#draft select')?.value
+ if(!text)return q('#draft textarea').focus()
+ if(view===0)return submitWish({text,place,copy:q('#archive').checked})
+ const btn=q('#draft .primary'),label=btn.textContent
+ btn.disabled=true;btn.textContent='发送中…'
 try{
 if(mail){
 if(reply){
@@ -602,25 +686,6 @@ return
  if(picked<0)refineJournal(item,text)
  return
  }
-const created=await publishWish(text,place)
-// 服务端已经确认写入，先把弹层关掉再做本地记账：
-// 后面任何一步出错，都不该让用户以为没发出去而再点一次。
-dlg.close()
-// dialog.close() 不会清空内容，按钮状态要复原，免得 DOM 里留着一个「发送中…」
-btn.disabled=false;btn.textContent=label
-const item=starToItem(created)
-item.mine=true
-// 刚发的这颗立刻当主星高亮，不用等服务端回传 isLatestMine
-for(const s of pub)s.latest=false
-item.latest=true
-pub.push(item)
-state.copy=q('#archive').checked
-tips.read=1;tips.write=1
-if(state.copy)priv.push({...item,day:dayKey(new Date()),archived:true,responses:[]})
-save()
-dirty=true;effect(item,true)
-toast2('你的心事落在了这片星空里')
-setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
 }catch(err){
  if(err&&err.code==='CRISIS_SUPPORT'){
   // 内容不会被保存，但别让用户白写：支持卡片里给一个「存进本地手记」的出口。
