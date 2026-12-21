@@ -10,21 +10,29 @@ class ApiError extends Error{
 async function api(path,{method='GET',body,timeout=15000}={}){
   // 发布要等后端判情绪（最长 5s），但再慢也不能让按钮一直停在「发送中…」。
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
-  let res
+  const timedOut=()=>new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
   try{
-    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
-  }catch(e){
+    let res
+    try{
+      res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
+    }catch(e){
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+      throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
+    }
+    let payload={}
+    try{payload=await res.json()}
+    catch(e){
+      // 计时器要覆盖到读完响应体：只收到响应头但正文一直不到，同样不能无限等。
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+    }
+    if(!res.ok||payload.ok===false){
+      const err=payload.error||{}
+      throw new ApiError(err.code||'HTTP_'+res.status,err.message||'出了点问题，稍后再试一次',err.details,res.status)
+    }
+    return payload
+  }finally{
     clearTimeout(timer)
-    if(e&&e.name==='AbortError')throw new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
-    throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
-  }finally{clearTimeout(timer)}
-  let payload={}
-  try{payload=await res.json()}catch{}
-  if(!res.ok||payload.ok===false){
-    const err=payload.error||{}
-    throw new ApiError(err.code||'HTTP_'+res.status,err.message||'出了点问题，稍后再试一次',err.details,res.status)
   }
-  return payload
 }
 
 

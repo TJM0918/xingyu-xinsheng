@@ -95,6 +95,16 @@ test("校园常见吐槽不再一律判成中性", () => {
   }
 });
 
+test("「心情好差」不是「心情好」：日常低落不被拆词拆成喜悦", () => {
+  for (const text of ["心情好差", "心情很差", "心情不好", "心情糟透了"]) {
+    const result = analyzeText(text);
+    assert.equal(result.polarity, "negative", text);
+    assert.equal(result.dominant, "悲伤", text);
+    assert.ok(result.valence < 0, text);
+    assert.equal(result.keywords.includes("心情好"), false, text);
+  }
+});
+
 test("少量证据不会把 valence 顶到边界，也不会被抹成 0", () => {
   const light = analyzeText("有点累");
   assert.ok(light.valence < -0.1, "应当判为负面");

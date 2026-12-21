@@ -366,21 +366,29 @@ class ApiError extends Error{
 async function api(path,{method='GET',body,timeout=15000}={}){
   // 发布要等后端判情绪（最长 5s），但再慢也不能让按钮一直停在「发送中…」。
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout)
-  let res
+  const timedOut=()=>new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
   try{
-    res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
-  }catch(e){
+    let res
+    try{
+      res=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:ctrl.signal})
+    }catch(e){
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+      throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
+    }
+    let payload={}
+    try{payload=await res.json()}
+    catch(e){
+      // 计时器要覆盖到读完响应体：只收到响应头但正文一直不到，同样不能无限等。
+      if(ctrl.signal.aborted||(e&&e.name==='AbortError'))throw timedOut()
+    }
+    if(!res.ok||payload.ok===false){
+      const err=payload.error||{}
+      throw new ApiError(err.code||'HTTP_'+res.status,err.message||'出了点问题，稍后再试一次',err.details,res.status)
+    }
+    return payload
+  }finally{
     clearTimeout(timer)
-    if(e&&e.name==='AbortError')throw new ApiError('TIMEOUT','等太久了，先看看网络再试一次')
-    throw new ApiError('NETWORK','连不上校园信箱，看看网络再试一次')
-  }finally{clearTimeout(timer)}
-  let payload={}
-  try{payload=await res.json()}catch{}
-  if(!res.ok||payload.ok===false){
-    const err=payload.error||{}
-    throw new ApiError(err.code||'HTTP_'+res.status,err.message||'出了点问题，稍后再试一次',err.details,res.status)
   }
-  return payload
 }
 
 
@@ -556,6 +564,35 @@ function toast2(t){let el=q('.note');el.textContent=t;el.style.opacity=1;clearTi
 function modal(title,body){if(echo)endEcho();dlg.innerHTML='<div class="between"><small class="gold">东南大学　/　校园信箱</small><button class="close" aria-label="关闭" onclick="dlg.close()">×</button></div><h2>'+title+'</h2>'+body;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function options(a){return a.map(x=>'<option>'+x+'</option>').join('')}
 
+// 手记先落本机，再在后台问分析器。只有明确结论才覆盖本地判断，避免「都有一点」把颜色乱改。
+function applyMoodReading(item,d){
+ const emo=((d&&d.emotions)||[]).filter(x=>x&&typeof x.score==='number')
+ const top=emo[0],second=emo[1]
+ const decisive=top&&top.score>=.45&&(!second||top.score-second.score>=.15)
+ if(!decisive||!d.dominant)return false
+ item.dom=d.dominant;item.tone=toneOf(d.dominant)
+ if(typeof d.valence==='number')item.v=d.valence
+ if(typeof d.arousal==='number')item.a=d.arousal
+ item.col=mood(item,0)
+ return true
+}
+function journalItem(text,picked){
+ const item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:picked,dom:''}
+ if(picked<0){const k=keywordTone(text);if(k>=0)item.dom=names[k]}
+ item.col=mood(item,0);item.responses=[];item.day=dayKey(day)
+ return item
+}
+async function refineJournal(item,text){
+ try{
+  const d=await analyzeMood(text)
+  // 等待期间手记可能已被删除：别把结果写回一条不存在的记录。
+  if(!priv.includes(item)||!applyMoodReading(item,d))return
+  save()
+  // 仍停在这篇手记所在的湖畔页面时，让天光跟着更新；留在别的页面就只安静的存好。
+  if(view===2&&entries.includes(item)){tint=entries.at(-1)?.col||null;lakeCache=null;dirty=true}
+ }catch{}
+}
+
 const hint=[
 '公开后所有同学都能看到 · 请不要写联系方式或具体的人',
 '投入漂流池 · 任何同学都可能读到 · 请不要写联系方式',
@@ -589,28 +626,14 @@ dlg.close();mode(1);launch();toast2(reply?'回信已送出':'纸船已投进湖�
 return
 }
  if(view===2){
- // 「自动」时问一次后端分析器：15 类情绪比页面里 6 类正则准。
- // 这个接口只算不存，手记正文不会留在服务器；拿不到就静默回退本地词表，不影响保存。
+ // 手记只存在本机：先保存并关掉弹层，不能把「已写好」拖成等模型。
+ // 「自动」时再在后台问一次分析器（只算不存）；拿不到就保留本地判断。
  const picked=q('#tone').selectedIndex-1
- let item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:picked,dom:''}
- if(picked<0){
-  try{
-   const d=await analyzeMood(text)
-   // 只有分析器给出明确结论时才采信。手记里常见的那种"并列"（例如焦虑=释然=0.58）
-   // 说明证据不足，这时按项目规范不要假装确定，交给本地关键词判断。
-   const emo=(d.emotions||[]).filter(x=>x&&typeof x.score==='number')
-   const top=emo[0],second=emo[1]
-   const decisive=top&&top.score>=.45&&(!second||top.score-second.score>=.15)
-   if(decisive&&d.dominant){item.dom=d.dominant;item.tone=toneOf(d.dominant)}
-   if(decisive&&typeof d.valence==='number')item.v=d.valence
-   if(decisive&&typeof d.arousal==='number')item.a=d.arousal
-   // 分析器给不出明确结论时（手记里很常见），用本地关键词给个名字，至少详情里有"心情"可看
-   if(!item.dom){const k=keywordTone(text);if(k>=0)item.dom=names[k]}
-  }catch{}
- }
- item.col=mood(item,0);item.responses=[];item.day=dayKey(day)
- priv.push(item);save();mode(2);lightAt=clock();moveUntil=lightAt+2
+ const item=journalItem(text,picked)
+ priv.push(item);save();btn.disabled=false;btn.textContent=label
+ mode(2);lightAt=clock();moveUntil=lightAt+2
  toast2(item.dom?'已留在湖畔 · 自动识别为「'+item.dom+'」':'已留在湖畔')
+ if(picked<0)refineJournal(item,text)
  return
  }
 const created=await publishWish(text,place)
