@@ -139,6 +139,9 @@ function dailyFacetPipeline(match) {
             },
           },
         ],
+        moods: [
+          { $group: { _id: "$analysis.dominant", count: { $sum: 1 } } },
+        ],
         hours: [
           {
             $group: {
@@ -183,6 +186,8 @@ async function dailyData({ from, to, date }) {
         ratio: totals.total ? round((row?.count || 0) / totals.total, 4) : 0,
       };
     }),
+    moodCounts: (facet?.moods || []).filter(r => typeof r._id === "string")
+      .map(r => ({ label: r._id, count: r.count })),
     hourly: shapeHourly(facet?.hours),
     topTags: shapeTags(facet?.tags),
   };
@@ -195,7 +200,7 @@ async function getDailyStats(req, res) {
   const to = addDays(from, 1);
   const data = await dailyData({ from, to, date: targetDate });
 
-  res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+  res.setHeader("Cache-Control", "no-store");
   res.json({
     ok: true,
     data: {
