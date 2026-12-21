@@ -5,8 +5,6 @@ const { connectDatabase, disconnectDatabase } = require("./config/database");
 const { createApp } = require("./app");
 const { runEmotionBackfill } = require("./services/backfill");
 const { purgeExpiredPublicStars } = require("./services/starLifecycle");
-const Treehole = require("./models/Treehole");
-const Resonance = require("./models/Resonance");
 
 let server = null;
 let shuttingDown = false;
@@ -28,17 +26,6 @@ function startExpirySweep() {
   sweepExpiredStars();
   expirySweepTimer = setInterval(sweepExpiredStars, EXPIRY_SWEEP_INTERVAL_MS);
   expirySweepTimer.unref?.();
-}
-
-// 一次性清理：应用所有者确认删除这条公开心事，执行后本次提交会立即撤回。
-async function deleteOwnerRequestedRecord() {
-  const doc = await Treehole.findOneAndDelete({
-    _id: "6b28f086b7b85928c4f00190",
-    content: /^轻轻的我走了，/,
-  });
-  if (!doc) return;
-  await Resonance.deleteMany({ treeholeId: doc._id });
-  console.info(`[owner-cleanup] 已按所有者要求删除公开心事 ${doc._id}`);
 }
 
 async function start() {
@@ -80,9 +67,6 @@ function connectWithRetry(attempt = 0) {
   connectDatabase()
     .then(() => {
       console.info("[mongo] 数据库已就绪");
-      deleteOwnerRequestedRecord().catch((error) =>
-        console.error("[owner-cleanup] 删除失败：", error.message)
-      );
       // 查询过滤负责到点立即不可见；定时清理再把过期的公开心事与共鸣从库里真正删掉。
       startExpirySweep();
       // 历史数据回填：不阻塞启动，失败只记日志。
