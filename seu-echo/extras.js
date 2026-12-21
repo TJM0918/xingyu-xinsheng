@@ -1,11 +1,22 @@
 let state={},mouse={},flash,afterRead=false,band,timer
-try{state=JSON.parse(localStorage.getItem('seu.aurora.1'))||{}}catch{}
+const AURORA_STORAGE_KEY='seu.aurora.1'
+try{state=JSON.parse(localStorage.getItem(AURORA_STORAGE_KEY))||{}}catch{}
 const tips=state.tips||{}
 net.hidden=state.hiddenMail||[]
-priv.push(...(state.priv||[]))
+// 手记从旧版明文存档迁入本机保险箱：解锁前不加载正文；建立密码后再清掉旧明文字段。
+vaultBoot(Array.isArray(state.priv)?state.priv:[])
+if(vaultExists()&&Object.prototype.hasOwnProperty.call(state,'priv')){
+ delete state.priv
+ try{localStorage.setItem(AURORA_STORAGE_KEY,JSON.stringify({...state}))}catch{}
+}
 function save(){
- try{localStorage.setItem('seu.aurora.1',JSON.stringify({welcome:state.welcome,found,tips,copy:state.copy,priv:priv.filter(x=>x.mine),hiddenMail:net.hidden}))}
+ try{
+  const disk={welcome:state.welcome,found,tips,copy:state.copy,hiddenMail:net.hidden}
+  if(!vaultExists())disk.priv=state.priv
+  localStorage.setItem(AURORA_STORAGE_KEY,JSON.stringify(disk))
+ }
  catch{setTimeout(()=>toast2('本机存储不可用，关闭页面前请另存'),500)}
+ if(typeof vaultUnlocked==='function'&&vaultUnlocked())return vaultSaveCurrent()
 }
 function wake(){
  q('#lab').classList.remove('rest');clearTimeout(timer)
@@ -14,7 +25,7 @@ function wake(){
 for(let ev of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(ev,wake,{passive:true})
 wake()
 function menu(){
- modal('星语心声','<button class="row gold" onclick="'+(view===1?'outbox':'listSky')+'()">'+['浏览全部心事','寄出的信','回看全部手记'][view]+'　›</button>'+(view===1?'<button class="row" onclick="inboxList()">收到的信'+((net.unread||0)?'　·　'+(net.unread>9?'9+':net.unread)+' 未读':'')+'</button>':'')+(view===2?'<button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>'+(net.ready?'已连接校园信箱 · 心事与来信来自同学':'连接不上校园信箱 · 请检查网络后刷新')+'</small>')
+ modal('星语心声','<button class="row gold" onclick="'+(view===1?'outbox':'listSky')+'()">'+['浏览全部心事','寄出的信','回看全部手记'][view]+'　›</button>'+(view===1?'<button class="row" onclick="inboxList()">收到的信'+((net.unread||0)?'　·　'+(net.unread>9?'9+':net.unread)+' 未读':'')+'</button>':'')+(view===2?'<button class="row" onclick="'+(vaultUnlocked()?'lockJournal()':'vaultPrompt()')+'">'+(vaultUnlocked()?'锁定湖畔拾光':'解锁湖畔拾光')+'</button><button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>'+(net.ready?'已连接校园信箱 · 心事与来信来自同学':'连接不上校园信箱 · 请检查网络后刷新')+'</small>')
 }
 const names=['喜悦','平静','悲伤','焦虑','愤怒','迷茫'],palette=['#ffbf68','#dbeaff','#76bbff','#c799ff','#ff896d','#70e0cc']
 const moodRules=[/开心|快乐|喜欢|好棒|幸福|高兴|哈哈|成功|太好了|终于|爱你|🥰/g,/平静|安静|轻松|安心|晚安|舒服|放松/g,/难过|想家|失落|哭|伤心|孤独|悲伤|失恋|想念|心疼/g,/焦虑|紧张|害怕|担心|压力|失眠|不安|慌/g,/愤怒|生气|气死|烦死|讨厌|可恶|火大/g,/迷茫|不知道|不懂|困惑|怎么办|不确定|犹豫/g]

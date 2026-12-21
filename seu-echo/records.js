@@ -28,7 +28,7 @@ async function refineJournal(item,text){
   const d=await analyzeMood(text)
   // 等待期间手记可能已被删除：别把结果写回一条不存在的记录。
   if(!priv.includes(item)||!applyMoodReading(item,d))return
-  save()
+  await save()
   // 仍停在这篇手记所在的湖畔页面时，让天光跟着更新；留在别的页面就只安静的存好。
   if(view===2&&entries.includes(item)){tint=entries.at(-1)?.col||null;lakeCache=null;dirty=true}
  }catch{}
@@ -37,7 +37,7 @@ async function refineJournal(item,text){
 const hint=[
 '公开后所有同学都能看到 · 请不要写联系方式或具体的人',
 '投入漂流池 · 任何同学都可能读到 · 请不要写联系方式',
-'湖畔拾光 · 只存在这台设备上，未加密'
+'湖畔拾光 · 只存在这台设备上，已用密码加密'
 ]
 let wishTask=null
 function abortWishTask(){const task=wishTask;wishTask=null;if(task)task.ctrl.abort()}
@@ -94,18 +94,19 @@ async function submitWish(draft){
  state.copy=draft.copy
  tips.read=1;tips.write=1
  if(state.copy)priv.push({...item,day:dayKey(new Date()),archived:true,responses:[]})
- save()
+ await save()
  dirty=true;effect(item,true)
  toast2('你的心事落在了这片星空里')
  setTimeout(()=>{refreshSky(true).catch(()=>{})},2400)
 }
 
 async function compose(reply=false){
+ if(view===2&&typeof vaultRequire==='function'&&!vaultRequire(()=>compose(reply)))return
 const mail=view===1
 const note=reply?'只回给寄这封信的同学 · 请不要写联系方式':hint[view]
 const placeSelect=view===0&&!reply?'<select aria-label="选择地点">'+options(['不标地点',...places])+'</select>':''
 const toneSelect=view===2?'<label>心情色调<select id="tone">'+options(['自动 · 识别关键词',...names])+'</select></label>':''
-const archive=view===0&&!reply?'<label><input type="checkbox" id="archive" '+(state.copy===false?'':'checked')+'>同时收藏至湖畔拾光</label>':''
+const archive=view===0&&!reply&&(typeof vaultUnlocked!=='function'||vaultUnlocked())?'<label><input type="checkbox" id="archive" '+(state.copy===false?'':'checked')+'>同时收藏至湖畔拾光</label>':''
 const button=reply?'确认回信':['点亮一颗星','寄出纸船','保存手记'][view]
 const title=reply?'回一封信':['寄向星海拾语','写一封漂流信','写于' + dayKey(day) + ''][view]
 modal(title,'<form id="draft">'+placeSelect+'<textarea maxlength="300" required placeholder="写下此刻想说的话……"></textarea><small>'+note+'</small>'+toneSelect+archive+'<div class="actions"><button type="button" class="outline" onclick="dlg.close()">取消</button><button class="primary">'+button+'</button></div></form>')
@@ -114,7 +115,7 @@ q('#draft').onsubmit=async e=>{
 e.preventDefault()
  let text=q('#draft textarea').value.trim(),place=q('#draft select')?.value
  if(!text)return q('#draft textarea').focus()
- if(view===0)return submitWish({text,place,copy:q('#archive').checked})
+ if(view===0)return submitWish({text,place,copy:Boolean(q('#archive')?.checked)})
  const btn=q('#draft .primary'),label=btn.textContent
  btn.disabled=true;btn.textContent='发送中…'
 try{
@@ -133,7 +134,7 @@ return
  // 「自动」时再在后台问一次分析器（只算不存）；拿不到就保留本地判断。
  const picked=q('#tone').selectedIndex-1
  const item=journalItem(text,picked)
- priv.push(item);save();btn.disabled=false;btn.textContent=label
+ priv.push(item);await save();btn.disabled=false;btn.textContent=label
  mode(2);lightAt=clock();moveUntil=lightAt+2
  toast2(item.dom?'已留在湖畔 · 自动识别为「'+item.dom+'」':'已留在湖畔')
  if(picked<0)refineJournal(item,text)
@@ -150,6 +151,7 @@ return
 }}
 
 function listSky(){
+ if(view===2&&typeof vaultRequire==='function'&&!vaultRequire(()=>listSky()))return
 const placesHere=[...new Set(shown.map(s=>s.place))]
 modal(view?'我的手记':'校园心事',(view?'':'<select id="area" aria-label="筛选地点" onchange="filterPlace=this.value;listSky()">'+options(['全部地点',...placesHere])+'</select>')+([...shown].reverse().filter(s=>!filterPlace||filterPlace==='全部地点'||filterPlace===s.place).map(s=>'<button class="row" onclick="readStar('+shown.indexOf(s)+')"><small>'+esc(s.place)+(s.archived?' · ✧ 星空存档':s.mine?' · 我写的':' · 同校同学')+(s.liked?'　✦ 已同感':'')+'</small><span>'+esc(s.text)+'</span></button>').join('')||'<p>这里还没有记录。</p>'))
 if(filterPlace&&q('#area'))q('#area').value=filterPlace
@@ -166,8 +168,8 @@ let s=shown[selected],a=!view&&priv.find(x=>x.archived&&x.time===s.time)
 modal('删除这条记录？',(a?'<label><input type="checkbox" id="keep" checked>保留湖畔拾光中的存档</label>':'')+'<div class="actions"><button onclick="dlg.close()">取消</button><button class="primary" id="yes">确认删除</button></div>')
 q('#yes').onclick=async()=>{
 if(!view&&s.id){try{await removeTreehole(s.id)}catch(err){fail(err);return}}
-if(a&&!q('#keep').checked)priv.splice(priv.indexOf(a),1)
-shown.splice(selected,1);save();mode(view)
+ if(a&&!q('#keep').checked)priv.splice(priv.indexOf(a),1)
+ shown.splice(selected,1);await save();mode(view)
 }
 }
 function readMail(){
@@ -197,10 +199,14 @@ refreshBadge()
 function saveCrisisDraft(){
  const text=String(net.crisisDraft||'').trim()
  if(!text)return
- const item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:-1,dom:'',responses:[]}
- item.col=mood(item,0);item.day=dayKey(day)
- priv.push(item);save();dlg.close();mode(2)
- toast2('已留在湖畔拾光，只保存这台设备上')
+ const store=async()=>{
+  const item={time:Date.now(),text,place:'我的手记',v:0,a:.5,mine:true,tone:-1,dom:'',responses:[]}
+  item.col=mood(item,0);item.day=dayKey(day)
+  priv.push(item);await save();dlg.close();mode(2)
+  toast2('已留在湖畔拾光，已用密码加密保存在这台设备上')
+ }
+ if(typeof vaultRequire==='function'&&!vaultRequire(store))return
+ store()
 }
 function refreshBadge(){
 const el=q('#mailBadge')

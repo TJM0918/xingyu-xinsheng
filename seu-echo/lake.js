@@ -48,16 +48,18 @@ function choose(d){
  day=new Date(d);day.setHours(12,0,0,0)
  const key=dayKey(day)
  if(key===dayKey(new Date())&&surprise(day)===null){state.welcome??=key;save()}
- entries=priv.filter(s=>s.mine&&(s.day||dayKey(new Date(s.time)))===key)
+ const locked=typeof vaultUnlocked==='function'&&!vaultUnlocked()
+ entries=locked?[]:priv.filter(s=>s.mine&&(s.day||dayKey(new Date(s.time)))===key)
  tint=entries.at(-1)?.col||null;gift=found[key]??surprise(day)??(key===state.welcome?1:null)
  q('.hero small').textContent='九龙湖 · '+phases[day.getMonth()]
  q('#dateBtn').textContent=(day.getFullYear()===new Date().getFullYear()?'':day.getFullYear()+' · ')+(day.getMonth()+1)+' 月 '+day.getDate()+' 日'
- q('#readDay').textContent=entries.length?'查看当天手记 · '+entries.length+' 篇  ›':'翻开日记本  ›'
+ q('#readDay').textContent=locked?'解锁湖畔拾光  ›':entries.length?'查看当天手记 · '+entries.length+' 篇  ›':'翻开日记本  ›'
  dirty=true;lakeCache=null
 }
 function stepDay(i){let d=new Date(day);d.setDate(d.getDate()+i);choose(d)}
 function shiftMonth(i){let m=day.getMonth()+i,y=day.getFullYear();choose(new Date(y,m,Math.min(day.getDate(),new Date(y,m+1,0).getDate())))}
 function calendar(y=day.getFullYear(),m=day.getMonth()){
+ if(typeof vaultRequire==='function'&&!vaultRequire(()=>calendar(y,m)))return
  let d=new Date(y,m,1);y=d.getFullYear();m=d.getMonth()
  let html='<div class="between"><button aria-label="上月" onclick="calendar('+y+','+(m-1)+')">‹</button><b>'+y+' 年 '+(m+1)+' 月</b><button aria-label="下月" onclick="calendar('+y+','+(m+1)+')">›</button></div><div class="month">'
  for(let c of '日一二三四五六')html+='<small>'+c+'</small>'
@@ -70,6 +72,7 @@ function calendar(y=day.getFullYear(),m=day.getMonth()){
  modal('湖畔拾光',html+'</div><small>金点标记有手记的日期</small><div class="actions"><button onclick="album()">拾光册</button><button onclick="listSky()">全部手记</button><button class="outline" onclick="choose(new Date());dlg.close()">今天</button></div>')
 }
 function openBook(){
+ if(typeof vaultRequire==='function'&&!vaultRequire(()=>openBook()))return
  if(!entries.length)return compose()
  modal(dayKey(day),entries.slice().reverse().map(s=>'<button class="row" onclick="readStar('+priv.indexOf(s)+')"><small>'+(s.archived?'星空存档':'湖畔手记')+'</small><span>'+esc(s.text)+'</span></button>').join('')+'<button class="outline" onclick="compose()">再写一篇</button>')
 }

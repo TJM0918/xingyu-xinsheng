@@ -121,3 +121,15 @@
 #sheet .wish-failed p{font-size:18px;line-height:1.75}
 @keyframes wish-spin{to{transform:rotate(360deg)}}
 @keyframes wish-glow{50%{opacity:.55;transform:scale(.84)}}
+
+#sheet .vault-mark{display:grid;place-items:center;width:58px;height:58px;margin:4px auto 10px;border:1px solid #ffdc9b55;border-radius:50%;background:radial-gradient(circle,#ffdc9b24,transparent 68%);color:#ffe2aa;font:26px/1 "Songti SC",serif;text-shadow:0 0 20px #ffd076aa}
+#sheet .vault-mark.failed{border-color:#ffb48666;color:#ffd0a3;font:600 23px/1 system-ui;background:radial-gradient(circle,#ffb4861f,transparent 68%)}
+#sheet .vault-lead{margin:0 0 16px;text-align:center;font:18px/1.75 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.04em;color:#fff2df}
+#sheet .vault-form label{display:grid;gap:6px;margin:0 0 11px;font:13px/1.5 system-ui;letter-spacing:.05em;color:#d8e5fb}
+#sheet .vault-form input{width:100%;height:46px;padding:0 14px;border:var(--edge);border-radius:14px;background:#081428c7;color:#f5f8ff;font:16px system-ui;outline:none;transition:border-color .2s,box-shadow .2s}
+#sheet .vault-form input:focus{border-color:#ffdc9b99;box-shadow:0 0 0 3px #ffdc9b1f}
+#sheet .vault-form input::placeholder{color:#7f93b1}
+#sheet .vault-error{margin:0 0 9px;padding:8px 12px;border-radius:11px;background:#ff896d1c;color:#ffc0a8;font:12.5px/1.6 system-ui}
+#sheet .vault-error[hidden]{display:none}
+#sheet .vault-note{display:block;margin:2px 0 0;text-align:center;font:12px/1.75 system-ui;letter-spacing:.03em;color:#aebfd9}
+#sheet .vault-form .actions{margin-top:12px}
