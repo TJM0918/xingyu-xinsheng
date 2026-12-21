@@ -1,4 +1,4 @@
-let cursor=0,focusPlanet=-1,view=-1,idx=0,toastTimer,selected=0,shown=[],filterPlace='',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+let view=-1,idx=0,toastTimer,selected=0,shown=[],filterPlace='',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
 const canvas=q('#world'),g=canvas.getContext('2d',{alpha:false}),PI=Math.PI,TAU=2*PI,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,ease=x=>x*x*(3-2*x),clock=()=>performance.now()/1000
 let W,H,D,topY,foot,mid,wide,hit=[],dirty=true,time=0,last=0,moveUntil=0,angle=.12,tilt=.45,zoom=1,px=0,py=0,fx=null,transit=null,solar=0,depth=0,trip=null,seed=7521
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -87,7 +87,7 @@ function mode(k){
  endEcho();const shot=beginFilm(k)
 
  if(view===0)setSky(false,true);lift=0;animLift=null;const change=k!==view,prev=view;view=k;dlg.close();filterPlace='';shown=k===0?pub:k===2?priv:[]
- resetCam();cursor=priv.length-1;focusPlanet=-1
+ resetCam()
  if(change){fx=null;trip=null;hit=[];clearTimeout(toastTimer);q('.note').style.opacity=0}
  const to=k===1?1:0,up=k===2?1:0
  if(change&&prev>=0&&motion&&!shot&&prev!==2&&k!==2)transit={start:clock(),depth,solar,to,up}
@@ -95,12 +95,12 @@ function mode(k){
  document.querySelectorAll('#lab nav button').forEach((b,i)=>{b.classList.toggle('active',i===k);b.setAttribute('aria-pressed',i===k)})
  q('nav').style.setProperty('--at',k*100+'%')
  const title=['今晚，过得如何？','有一封信，随波而来','留一点时间给自己'][k]
- ui.innerHTML='<div class="hero"><small>'+['九龙湖星夜','湖心邮局','九龙湖'][k]+'</small><h1>'+title+'</h1></div><div class="bottom"><div class="group"><button hidden id="browse"></button><button class="primary" onclick="compose()">'+['✧　写下心事','✧　寄一封信','＋　写篇手记'][k]+'</button></div></div>'
+ ui.innerHTML='<div class="hero"><small>'+['九龙湖星夜','湖心邮局','九龙湖'][k]+'</small><h1>'+title+'</h1></div><div class="bottom"><div class="group"><button class="primary" onclick="compose()">'+['✧　写下心事','✧　寄一封信','＋　写篇手记'][k]+'</button></div></div>'
  q('#tip').hidden=true;mouse={};flash=null
  document.body.classList.toggle('journal',k===2)
  if(k===1&&!tips[k]){tips[k]=1;save();toast2('轻点纸船，拆一封信')}
  if(k===2)lakeUI()
- q('#browse').onclick=k===1?outbox:listSky;measure();if(shot)runFilm(shot);chime([392,330,523][k]);tune()
+ measure();if(shot)runFilm(shot);chime([392,330,523][k]);tune()
  // 首次进入时 boot() 还没跑完，等它拿到匿名身份再拉数据，避免两个请求各领一个新 ID。
  if(k===0&&net.ready&&Date.now()-net.at>30000)refreshSky(true).catch(()=>{})
  if(k===1&&net.session){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
@@ -151,17 +151,6 @@ function backdrop(t){
  if(depth<1&&solar<1)milky()
  let n=solar>.05?dust.length:58
  for(let i=0;i<n;i++){let [u,v,s,r]=dust[i],x=u*W+px*.04,y=v*(solar>.05?H:horizon()*.78);g.fillStyle='rgba(216,232,255,'+(.27+.24*Math.cos(t+r))*(i<58?1:solar)+')';g.fillRect(x,y,.6+s*1.35,.6+s*1.35)}
-}
-function freePoint(){
- const b=limits(),xs=pub.map((s,i)=>skyPoint(s,i))
- let best=-1,point
- for(let i=0;i<180;i++){
-  let u=.04+rnd()*.92,v=.08+rnd()*.85
-  let x=b.left+b.w*(.096+.808*u),y=b.upper+b.h*(.096+.808*v)
-  let score=Math.min(...xs.map(([a,c])=>Math.hypot(a-x,c-y)))
-  if(score>best){best=score;point=[u,v]}
- }
- return point
 }
 const SKY_U=[.31,.09,.91,.47,.72,.06,.67,.83,.30,.21,.92,.53],
       SKY_V=[.38,.15,.42,.92,.15,.72,.60,.85,.01,.93,.01,.21]
@@ -226,15 +215,10 @@ function boat(x,y,w,a,t,fold=1){
 }
 // 湖面最多同时漂 6 只纸船；超出的收进「寄出的信」里翻看，避免挤成一团。
 const boatSlots=[[.26,.34,.72],[.76,.50,.8],[.47,.80,1],[.13,.62,.64],[.62,.27,.66],[.88,.74,.58]]
-function boatSlot(i){
- if(i<boatSlots.length)return boatSlots[i]
- const u=(i*.618)%1,v=(i*.382)%1
- return [.12+u*.76,.28+v*.54,.56+(i%3)*.12]
-}
 function boats(t){
  let shoreY=horizon(),h=foot-shoreY,w=Math.min(W*.26,155,h*.50)
  for(let i=0;i<Math.min(letters.length,6);i++){
- let [su,sv,sr]=boatSlot(i)
+ let [su,sv,sr]=boatSlots[i]
  let x=W*su+Math.sin(t*.32+i)*W*.021,y=shoreY+h*sv+3*Math.sin(t*1.2+i),r=w*sr
  if(trip?.i===i){let u=ease(clamp((clock()-trip.start)/.58));x=mix(x,W/2,u);y=mix(y,shoreY+h*.6,u);r*=1+u*.7}
  boat(x,y,r,.045*Math.sin(t*1.2+i),t+i)
@@ -331,7 +315,7 @@ canvas.onpointerup=e=>{if(film)return;
  lastTap=null
  chime(392+44*h.i)
  if(view===1){idx=h.i;if(motion)trip={start:clock(),i:idx};else readMail()}
- else {if(view===2){cursor=h.i;focusPlanet=h.i;q("#track input").value=cursor;q("#num").textContent=String(cursor+1).padStart(2,"0")+" / "+String(priv.length).padStart(2,"0")}if(!view&&motion){flash={...h,start:clock()};moveUntil=clock()+.3;setTimeout(()=>{if(!view&&!dlg.open)readStar(h.i)},245)}else readStar(h.i)}
+ else {if(!view&&motion){flash={...h,start:clock()};moveUntil=clock()+.3;setTimeout(()=>{if(!view&&!dlg.open)readStar(h.i)},245)}else readStar(h.i)}
 }
 canvas.onwheel=e=>{if(film)return;e.preventDefault();if(echo)endEcho();if(view===0)magnify(Math.exp((view===0?1:-1)*clamp(e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?240:1),-260,260)*.001),e.clientX,e.clientY)};canvas.ondblclick=()=>{if(view===2)resetCam()};addEventListener("keydown",e=>{if(e.key==="Escape"&&view===0&&target>1&&!dlg.open)setSky(false)})
 night.onload=()=>dirty=true;dlg.onclose=()=>{dirty=true;measure();if(!view&&afterRead&&!tips.write&&tips.read){tips.write=1;save();toast2("点「写下心事」，留一颗自己的星")}afterRead=false}

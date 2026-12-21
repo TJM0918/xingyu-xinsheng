@@ -682,6 +682,4 @@ module.exports = {
   EMOTION_PROFILES,
   ANALYZER_VERSION,
   withSpread,
-  // 仅供测试观察中间结果，不参与对外接口。
-  scoreEmotions,
 };

@@ -157,9 +157,5 @@ function enforceContent(content, { surface }) {
 }
 
 module.exports = {
-  inspectContent,
   enforceContent,
-  IDENTIFIER_PATTERNS,
-  CALLOUT_PATTERNS,
-  ABUSE_PATTERNS,
 };

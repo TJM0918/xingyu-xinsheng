@@ -1,7 +1,7 @@
 "use strict";
 
 const config = require("../config");
-const { analyzeText, EMOTION_PROFILES, ANALYZER_VERSION } = require("./analyzer");
+const { analyzeText, EMOTION_PROFILES } = require("./analyzer");
 
 /**
  * 让模型判情绪，词表退居「安全网」。
@@ -224,6 +224,4 @@ module.exports = {
   analyzeSmart,
   normalizeLlmResult,
   extractContent,
-  ANALYZER_VERSION,
-  LABELS,
 };

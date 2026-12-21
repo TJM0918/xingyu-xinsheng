@@ -231,5 +231,4 @@ module.exports = {
   realtimeStatsSchema,
   selfCheckSchema,
   analyzeSchema,
-  objectIdSchema,
 };

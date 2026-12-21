@@ -4,9 +4,7 @@
  * 平台统一使用 Asia/Shanghai。中国不实行夏令时，固定 +08:00，
  * 因而可以直接用毫秒偏移做日/周边界计算，避免引入额外时区依赖。
  */
-const TIMEZONE = "Asia/Shanghai";
-const OFFSET_MINUTES = 8 * 60;
-const OFFSET_MS = OFFSET_MINUTES * 60 * 1000;
+const OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -91,21 +89,7 @@ function enumerateDays(start, endExclusive) {
   return days;
 }
 
-/** 当前小时的起点（上海时区），用于实时统计窗口。 */
-function startOfHourShanghai(date = new Date()) {
-  const dayStart = startOfDayShanghai(date);
-  const hours = Math.floor((date.getTime() - dayStart.getTime()) / 3_600_000);
-  return new Date(dayStart.getTime() + hours * 3_600_000);
-}
-
-function toIsoString(date) {
-  return assertValidDate(date).toISOString();
-}
-
 module.exports = {
-  TIMEZONE,
-  OFFSET_MINUTES,
-  DAY_MS,
   formatDateOnly,
   parseDateOnly,
   startOfDayShanghai,
@@ -113,6 +97,4 @@ module.exports = {
   addDays,
   parseDateInput,
   enumerateDays,
-  startOfHourShanghai,
-  toIsoString,
 };

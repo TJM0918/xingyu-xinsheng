@@ -25,9 +25,7 @@ body>#world,body>#opening{display:block!important;position:fixed;inset:0}
 #lab .bottom small{background:#06162899;padding:3px 13px;border-radius:24px;color:#e7effb}
 #lab button,#sheet button{touch-action:manipulation}
 #lab .brand{white-space:nowrap;letter-spacing:.08em}
-#lab .side{bottom:4%}
 #lab .note{z-index:8}
-#lab #sound{font-size:13px;color:#e9d6b6}
 #lab .bottom button{font-size:15px;white-space:nowrap}
 #lab nav button{font-size:14px}
 #lab .outline{background:#071d35ca}
@@ -42,13 +40,8 @@ body>#world,body>#opening{display:block!important;position:fixed;inset:0}
 #opening small{display:block;margin-top:18px;font:13px system-ui;letter-spacing:.35em;color:#ffdfb8}
 #opening button{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);background:#07132777;border:1px solid #fff4;color:#fff;padding:13px 22px;border-radius:50px;cursor:pointer}
 
-#lab #track{width:min(380px,84vw);display:flex;align-items:center;gap:12px;justify-content:center;background:#06132788;padding:0 10px;border-radius:24px}
-#track input{cursor:pointer;pointer-events:auto;width:48%;min-width:0;height:32px;accent-color:#e7bf85}
-#lab #track button{min-height:42px;font:13px system-ui;color:#ffdb99;padding:0 4px;white-space:nowrap}
-#lab #track span{white-space:nowrap;font:12px Georgia;color:#cdd9ee;letter-spacing:1px}
 #lab .hero{text-shadow:0 2px 8px #030917}
-@media(max-height:630px){#lab #track{height:34px}#lab .bottom{gap:4px}}
-@media(orientation:landscape) and (max-height:510px){#lab #track{position:fixed;right:10px;top:32%;width:92px;flex-direction:column;height:auto;gap:0}#track input{width:88%}}
+@media(max-height:630px){#lab .bottom{gap:4px}}
 @keyframes lift{from{opacity:0;transform:translateY(10px)}}
 @keyframes unfold{from{transform:perspective(500px) rotateX(50deg) scale(.7);opacity:0}}
 @keyframes clear{0%,34%{background:#030916}80%{background:#030916bb}100%{background:transparent}}
@@ -67,8 +60,6 @@ body>#world,body>#opening{display:block!important;position:fixed;inset:0}
 #lab .bottom button{font-size:14px;letter-spacing:.03em;padding:9px 3px;min-height:46px}
 #lab nav{translate:none;left:0;right:0;margin:auto;bottom:calc(8px + var(--safeB))}
 #lab nav button{font-size:12px}
-#lab .side{display:none}
-#lab #sound{padding:5px 9px}
 #sheet{translate:none;left:0;right:0;margin:0 auto;top:auto;bottom:var(--kb,0px);max-height:calc(var(--vv,100vh) - 10px - var(--safeT))}
 #sheet .actions button{padding:8px 9px}
 #sheet .between{flex-wrap:wrap}
@@ -82,17 +73,9 @@ body>#world,body>#opening{display:block!important;position:fixed;inset:0}
 #lab .hero{top:5px}#lab h1{font-size:17px}#lab .hero p{display:none}#lab .bottom{bottom:calc(6px + var(--safeB))}#lab .bottom .group{width:282px}#lab .brand{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-#lab #stargaze{color:#ffdc9a;border-color:#eabd755c}
 #lab nav,#lab #sceneUI{opacity:var(--ui,1)}
 .exploring #lab nav,.exploring #lab #sceneUI{visibility:hidden}
 #lab #returnSky{position:absolute;bottom:calc(18px + var(--safeB));left:50%;transform:translateX(-50%);width:160px;min-height:46px;background:#071633dc;color:#ffe0ab;border:1px solid #eabd7566;opacity:var(--back,0);transition:none;z-index:22}
-@media(max-width:780px),(max-height:510px) and (pointer:coarse){
-#lab #stargaze{flex:1.18}
-#lab .bottom .group:has(#stargaze){width:min(95%,460px);gap:5px}
-#lab .bottom .group:has(#stargaze) button{font-size:clamp(12px,3.5vw,15px);letter-spacing:0;padding-inline:3px}
-#lab .bottom .group:has(#stargaze) .primary{flex:1.4}
-}
-@media(max-height:510px) and (orientation:landscape){#lab .bottom .group:has(#stargaze){width:min(65%,410px)}}
 SKIN
 </style>
 <script>

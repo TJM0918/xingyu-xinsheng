@@ -47,13 +47,6 @@ const CAMPUS_LOCATIONS = Object.freeze({
 
 const CAMPUS_LOCATION_KEYS = Object.freeze(Object.keys(CAMPUS_LOCATIONS));
 
-const POLARITY_LABELS = Object.freeze({
-  positive: "积极",
-  negative: "消极",
-  neutral: "中性",
-  mixed: "复杂",
-});
-
 function sceneTagLabel(key) {
   return SCENE_TAGS[key] || SCENE_TAGS.other;
 }
@@ -69,7 +62,6 @@ module.exports = {
   SCENE_TAG_KEYS,
   CAMPUS_LOCATIONS,
   CAMPUS_LOCATION_KEYS,
-  POLARITY_LABELS,
   sceneTagLabel,
   campusLocationLabel,
 };

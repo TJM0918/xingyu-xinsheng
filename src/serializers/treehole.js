@@ -68,4 +68,4 @@ function serializeTreehole(doc, { isMine = false, resonated = false, includeComf
   return result;
 }
 
-module.exports = { serializeTreehole, computeVisibility };
+module.exports = { serializeTreehole };

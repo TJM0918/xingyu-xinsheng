@@ -19,7 +19,6 @@
 #lab .bottom,#lab #returnSky{bottom:calc(88px + var(--safeB))}
 #lab .bottom .group{width:auto;justify-content:center}
 #lab .bottom .primary{padding:10px 27px;font-size:15px;min-height:45px;letter-spacing:.11em}
-#lab .bottom #browse,#lab .bottom #stargaze,#lab #track{display:none}
 #lab header,#lab nav,#lab .hero,#lab .bottom,#tip{transition:opacity .85s}
 #lab.rest header,#lab.rest .hero,#lab.rest .bottom{opacity:.38}
 #lab.rest nav{opacity:.72}
@@ -97,8 +96,6 @@
 #sheet .hand i{position:absolute;top:41%;right:34.7%;width:0;height:2px;background:#54301d88;transition:width .4s}
 #sheet:has(.hand) .hand div{font-family:KaiTi,serif}
 
-#lab .film{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
-#lab .film canvas{position:absolute;left:0;width:100%;display:block}
 #lab.moving #sceneUI button{pointer-events:none}
 #lab.moving .note{visibility:hidden}
 #lab.moving #tip{display:none}
