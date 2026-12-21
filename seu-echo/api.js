@@ -101,6 +101,7 @@ async function loadSky(){
 // 危机内容由服务端直接返回 422 CRISIS_SUPPORT，交给 fail() 弹求助卡片。
 async function publishWish(text,place,{signal,timeout=WISH_PUBLISH_TIMEOUT}={}){
   const p=await api('/api/treeholes',{method:'POST',body:{content:text,isPublic:true,mode:'public',sceneTag:'other',campusLocation:placeKey[place]||'unspecified'},signal,timeout})
+  if(typeof refreshWeather==='function')refreshWeather()
   return p.data
 }
 async function toggleResonate(id){
@@ -109,6 +110,7 @@ async function toggleResonate(id){
 }
 async function removeTreehole(id){
   await api('/api/treeholes/'+encodeURIComponent(id),{method:'DELETE'})
+  if(typeof refreshWeather==='function')refreshWeather()
 }
 
 // ── 漂流池信箱 ──────────────────────────────────────────────────

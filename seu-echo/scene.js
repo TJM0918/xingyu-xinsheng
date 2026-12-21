@@ -89,10 +89,19 @@ function mode(k){
  if(view===0)setSky(false,true);lift=0;animLift=null;const change=k!==view,prev=view;view=k;dlg.close();filterPlace='';shown=k===0?pub:k===2?priv:[]
  resetCam()
  if(change){fx=null;trip=null;hit=[];clearTimeout(toastTimer);q('.note').style.opacity=0}
+ if(k!==0)weatherPreview=null
  const to=k===1?1:0,up=k===2?1:0
  if(change&&prev>=0&&motion&&!shot&&prev!==2&&k!==2)transit={start:clock(),depth,solar,to,up}
  else if(change){depth=to;solar=up;transit=null}
  document.querySelectorAll('#lab nav button').forEach((b,i)=>{b.classList.toggle('active',i===k);b.setAttribute('aria-pressed',i===k)})
+ if(!q('#weatherEntry')){
+  const entry=document.createElement('button')
+  entry.id='weatherEntry';entry.setAttribute('aria-label','今日东大 · 情绪天象');entry.onclick=showWeather
+  entry.style.cssText='pointer-events:auto;font-size:clamp(10px,2.9vw,13px);color:#f6dcaa;padding:7px 3px;background:none;border:0;white-space:nowrap'
+  q('#menu').before(entry)
+ }
+ q('#weatherEntry').hidden=k!==0
+ applyWeather()
  q('nav').style.setProperty('--at',k*100+'%')
  const title=['今晚，过得如何？','有一封信，随波而来','留一点时间给自己'][k]
  ui.innerHTML='<div class="hero"><small>'+['九龙湖星夜','湖心邮局','九龙湖'][k]+'</small><h1>'+title+'</h1></div><div class="bottom"><div class="group"><button class="primary" onclick="compose()">'+['✧　写下心事','✧　寄一封信','＋　写篇手记'][k]+'</button></div></div>'
@@ -261,7 +270,7 @@ function frame(ms){
  dirty=false;last=ms
  if(motion)time=now
  if(transit){let f=ease(clamp((now-transit.start)/1.18));depth=mix(transit.depth,transit.to,f);solar=mix(transit.solar,transit.up,f);if(f>=1)transit=null}
- hit=[];if(view===2){paintLake(time);return}backdrop(time)
+ hit=[];if(view===2){paintLake(time);return}backdrop(time);drawWeather(time)
  if(!transit||now-transit.start>.84){
  if(view===0)heavens(time);else if(view===1)boats(time);
  }
@@ -322,9 +331,135 @@ canvas.onpointerup=e=>{if(film)return;
 }
 canvas.onwheel=e=>{if(film)return;e.preventDefault();if(echo)endEcho();if(view===0)magnify(Math.exp((view===0?1:-1)*clamp(e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?240:1),-260,260)*.001),e.clientX,e.clientY)};canvas.ondblclick=()=>{if(view===2)resetCam()};addEventListener("keydown",e=>{if(e.key==="Escape"&&view===0&&target>1&&!dlg.open)setSky(false)})
 night.onload=()=>dirty=true;dlg.onclose=()=>{dirty=true;measure();if(!view&&afterRead&&!tips.write&&tips.read){tips.write=1;save();toast2("点「写下心事」，留一颗自己的星")}afterRead=false}
+const weatherNames=['金色极光','月照九龙湖','蓝色夜雨','紫云潮汐','赤色余晖','青色雾境']
+const weatherColors=['#ffce78','#c0e3ff','#589bff','#ba8dff','#ff7859','#70e6d3']
+const weatherClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'})
+let weatherData=null,weatherError=false,weatherRequest=0,weatherPreview=null
+let previousSky=null,currentSky=null,skyChanged=0
+function weatherSummary(data){
+ const counts=weatherNames.map(()=>0)
+ for(const row of data.moodCounts||[]){
+  if(!Object.hasOwn(domTone,row.label)||!Number.isSafeInteger(row.count)||row.count<1)continue
+  counts[domTone[row.label]]+=row.count
+ }
+ const known=counts.reduce((a,b)=>a+b,0)
+ const winner=known?counts.indexOf(Math.max(...counts)):null
+ return {counts,known,winner,total:data.total,date:data.date}
+}
+function applyWeather(){
+ const next=weatherPreview??weatherData?.winner??null
+ if(next!==currentSky){
+  previousSky=currentSky;currentSky=next;skyChanged=clock();dirty=true
+ }
+ const el=q('#weatherEntry')
+ if(el)el.textContent=innerWidth<370?(weatherPreview===null?'天象 ›':'预览 ›'):(weatherPreview!==null?'预览 · ': '今日东大 · ')+(next===null?'星夜':weatherNames[next])+' ›'
+}
+async function refreshWeather(){
+ const seq=++weatherRequest,date=weatherClock.format(new Date())
+ if(weatherData?.date!==date){weatherData=null;applyWeather()}
+ try{
+  const {data}=await api('/api/stats/daily?date='+date,{timeout:8000})
+  if(seq!==weatherRequest||date!==weatherClock.format(new Date()))return
+  if(data.date!==date||!Number.isSafeInteger(data.total))throw Error()
+  weatherData=weatherSummary(data);weatherError=false
+ }catch{if(seq!==weatherRequest)return;weatherError=true}
+ applyWeather()
+ if(dlg.open&&q('#weatherPanel'))showWeather()
+}
+function previewWeather(i){
+ weatherPreview=i;applyWeather();dlg.close()
+}
+function showWeather(){
+ const d=weatherData, n=d?.known||0
+ let arc=0
+ const stops=n?d.counts.map((v,i)=>weatherColors[i]+' '+arc+'% '+(arc+=v*100/n)+'%').join(','):''
+ const ring=n?'conic-gradient('+stops+')':'#ffffff18'
+ const note=!d?(weatherError?'暂时无法获取今日统计':'正在读取今日星空'):!d.total?'今天还没有公开心事':!n?'暂无细分情绪':weatherNames[d.winner]
+ modal('今日东大 · 情绪天象','<section id="weatherPanel"><small>'+weatherClock.format(new Date())+'　北京时间</small>'+
+ '<div style="display:flex;align-items:center;gap:18px;margin:20px 0"><div style="flex:none;width:86px;height:86px;border-radius:50%;background:'+ring+';mask:radial-gradient(transparent 55%,black 57%);-webkit-mask:radial-gradient(transparent 55%,black 57%)"></div><div class="gold">'+note+'<br><small>'+(d?'公开心事 '+d.total+' 条 · 已分类 '+n+' 条':'')+'</small></div></div>'+
+ (weatherError?'<button class="outline" onclick="refreshWeather()">刷新失败 · 重试</button>':'')+
+ '<small>点击天象预览，比例按已分类心事计算</small><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
+ weatherNames.map((name,i)=>'<button class="outline" style="padding:10px 0;font-size:13px;color:'+weatherColors[i]+'" onclick="previewWeather('+i+')">'+name+'<br>'+(n?(100*d.counts[i]/n).toFixed(1)+'%':'—')+'</button>').join('')+
+ '</div><button class="row gold" onclick="previewWeather(null)">跟随今日天象'+(weatherPreview===null?'　✓':'')+'</button><small>仅统计当天创建且已公开的心事，手记和信件不参与。</small></section>')
+}
+function drawWeather(t){
+ if(view!==0||depth>.99)return
+ const p=motion?clamp((clock()-skyChanged)/(weatherPreview!==null?1.3:previousSky===null?2:12)):1
+ if(previousSky!==null&&p<1)paintWeather(previousSky,t,1-p)
+ if(currentSky!==null&&p>0)paintWeather(currentSky,t,p)
+}
+function paintWeather(k,t,alpha){
+ const y=horizon(),c=weatherColors[k],x=W*.73
+ const weight=alpha*(1-depth)*(1-focusLight*.7)
+ const scale=Math.min(W,H), tau=Math.PI*2
+ g.save()
+ g.globalAlpha=weight
+ const sky=g.createLinearGradient(0,0,0,y)
+ sky.addColorStop(0,c+'18');sky.addColorStop(k===4?.73:.46,c+(k===4?'84':'52'));sky.addColorStop(1,c+'0a')
+ g.fillStyle=sky;g.fillRect(0,0,W,y)
+ function cloud(cx,cy,w,h,color){
+  g.save();g.translate(cx,cy);g.scale(w,h)
+  const r=g.createRadialGradient(0,0,0,0,0,1)
+  r.addColorStop(0,color);r.addColorStop(1,color.slice(0,7)+'00')
+  g.fillStyle=r;g.fillRect(-1,-1,2,2);g.restore()
+ }
+ if(k===0){
+  for(let j=0;j<2;j++){
+   for(let i=0;i<150;i++){
+    const u=i/150,v=y*(.4+.09*j+.095*Math.sin(u*6+t*.22+j)+.03*Math.cos(u*13-t*.32))
+    const h=y*(.19+.09*Math.cos(u*9+j+t*.28)+.025*Math.sin(i*3))
+    const a=g.createLinearGradient(0,v-h,0,v+9)
+    a.addColorStop(0,'#ffb36000');a.addColorStop(.85,j?'#ffba5366':'#ffe39888');a.addColorStop(1,'#ffda7300')
+    g.fillStyle=a;g.fillRect(u*W,v-h,W/150+.3,h+9)
+   }
+  }
+ }else if(k===1){
+  const r=scale*.043,my=y*.37
+  cloud(x,my,7*r,7*r,'#d6eeff99')
+  g.fillStyle='#eef8ff';g.beginPath();g.arc(x,my,r,0,tau);g.fill()
+  cloud(x-r*.28,my-r*.1,r*.62,r*.8,'#9abadd77')
+ }else if(k===2){
+  g.strokeStyle='#c5e4ff66';g.lineWidth=.85;g.beginPath()
+  for(let i=1;i<=(slowFrame?60:125);i++){
+   const v=(i*.618+t*(.52+i%4*.08))%1
+   const a=((i*.313+1-v*.14)%1)*W,b=v*H
+   g.moveTo(a,b);g.lineTo(a-2,b+8+i%13)
+  }
+  g.stroke()
+ }else{
+  for(let i=0;i<14;i++){
+   const v=k===5?.85:k===4?.62:.28
+   cloud(W*(i%5*.26+.14*Math.sin(t*.09+i)),y*(v+.14*Math.sin(i*8+t*.08)),W*.47,y*(k===4?.08:.18),k===3&&i%2?'#180f42ab':c+(k===5?'54':'68'))
+  }
+  if(k===3)cloud(W*.38,y*.39,W*.44,y*.28,'#e5caff'+Math.round(24+95*Math.pow(.5+.5*Math.sin(t*1.1),9)).toString(16))
+ }
+ if(y<H){
+  cloud(k===1?x:W*.5,y,W*(k===1?.23:.88),H-y,c+'88')
+  g.fillStyle=c+'99'
+  for(let i=1;i<=56;i++){
+   const v=i/57,u=(i*.617)%1-.5
+   const a=(k===1?x:W*.5)+W*u*(k===1?.08+.2*v:.96)+5*Math.sin(i+t*1.4)
+   const b=y+v*(H-y)
+   if(k===2){
+    const phase=(t*.85+i*.37)%1
+    g.globalAlpha=weight*(1-phase);g.beginPath();g.ellipse(a,b,phase*15,phase*3,0,0,tau);g.stroke()
+   }else g.fillRect(a,b,3+v*14,1)
+  }
+ }
+ g.restore()
+}
+addEventListener('resize',applyWeather)
+setInterval(()=>{if(!document.hidden)refreshWeather()},300000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWeather()})
+function scheduleSkyDay(){
+ const now=Date.now()
+ setTimeout(()=>{refreshWeather();scheduleSkyDay()},86400000-(now+28800000)%86400000+100)
+}
+scheduleSkyDay()
+
 mode(0);keyboard();showIntro();requestAnimationFrame(frame)
 // 页面打开就先去取一次真实的星与信；失败不挡住湖畔，提示后仍可浏览本地手记。
-boot().then(()=>{if(view===1)refreshMail(true).catch(()=>{})})
+boot().then(()=>{refreshWeather();if(view===1)refreshMail(true).catch(()=>{})})
 // 停在页面上时缓缓刷新，别人的新心事和新纸船会自己出现；有弹层或动画时不打断。
 setInterval(()=>{
  if(document.hidden||dlg.open||!net.ready||echo||fx)return
