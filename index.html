@@ -1823,7 +1823,7 @@ function showWeather(){
  '<div style="display:flex;align-items:center;gap:18px;margin:20px 0"><div style="flex:none;width:86px;height:86px;border-radius:50%;background:'+ring+';mask:radial-gradient(transparent 55%,black 57%);-webkit-mask:radial-gradient(transparent 55%,black 57%)"></div><div class="gold">'+note+'<br><small>'+(d?'公开心事 '+d.total+' 条 · 已分类 '+n+' 条':'')+'</small></div></div>'+
  (weatherError?'<button class="outline" onclick="refreshWeather()">刷新失败 · 重试</button>':'')+
  '<small>点击天象预览，比例按已分类心事计算</small><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
- weatherNames.map((name,i)=>'<button class="outline" style="padding:10px 0;font-size:13px;color:'+weatherColors[i]+'" onclick="previewWeather('+i+')">'+name+'<br>'+(n?(100*d.counts[i]/n).toFixed(1)+'%':'—')+'</button>').join('')+
+ weatherNames.map((name,i)=>'<button class="outline" style="padding:10px 0;font-size:13px;color:'+weatherColors[i]+'" onclick="previewWeather('+i+')">'+name+' · '+names[i]+'<br>'+(n?(100*d.counts[i]/n).toFixed(1)+'%':'—')+'</button>').join('')+
  '</div><button class="row gold" onclick="previewWeather(null)">跟随今日天象'+(weatherPreview===null?'　✓':'')+'</button><small>仅统计当天创建且已公开的心事，手记和信件不参与。</small></section>')
 }
 function drawWeather(t){
