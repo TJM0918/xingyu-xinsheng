@@ -16,6 +16,7 @@ const Resonance = require("../src/models/Resonance");
 const Mailbox = require("../src/models/Mailbox");
 const ModerationLog = require("../src/models/ModerationLog");
 const { formatDateOnly } = require("../src/utils/date");
+const { purgeExpiredPublicStars } = require("../src/services/starLifecycle");
 
 let mongod;
 let app;
@@ -518,6 +519,92 @@ test("统计：每日/每周/实时只统计已公开树洞", async () => {
   assert.equal(bSelfCheck.body.data.total, 0);
 
   await request(app).get("/api/stats/daily?date=2026-02-31").expect(400);
+});
+
+test("星星显示期限：超过 10 天从星海、列表、统计与互动中消失并被清理", async () => {
+  const owner = await newSession();
+  const other = await newSession();
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+
+  async function publish(content) {
+    const res = await createPublic(owner.agent, { content, emotion: "negative", intensity: 5 });
+    return res.body.data.id;
+  }
+
+  const freshId = await publish("九天前亮起的星星，还在展示期限内。");
+  const boundaryId = await publish("刚满十天还有一点余量的星星。");
+  const expiredId = await publish("超过十天的星星应该已经消失。");
+  const futureId = await publish("约好明天才亮的定时星星。");
+  const privateRes = await owner.agent
+    .post("/api/treeholes")
+    .send({
+      content: "三十天前的私密手记，没有公开期限。",
+      emotion: "negative",
+      intensity: 6,
+      isPublic: false,
+      sceneTag: "sleep",
+    })
+    .expect(201);
+  const privateId = privateRes.body.data.id;
+
+  await Promise.all([
+    Treehole.updateOne({ _id: freshId }, { $set: { publishAt: new Date(now - 9 * DAY) } }),
+    Treehole.updateOne(
+      { _id: boundaryId },
+      { $set: { publishAt: new Date(now - 10 * DAY + 5000) } }
+    ),
+    Treehole.updateOne({ _id: expiredId }, { $set: { publishAt: new Date(now - 10 * DAY - 60_000) } }),
+    Treehole.updateOne({ _id: futureId }, { $set: { publishAt: new Date(now + DAY) } }),
+    Treehole.updateOne({ _id: privateId }, { $set: { publishAt: new Date(now - 30 * DAY) } }),
+  ]);
+  await Resonance.create({ treeholeId: expiredId, anonymousId: "old-reader" });
+
+  const visibleIds = [freshId, boundaryId].sort();
+  const publicList = await other.agent.get("/api/treeholes?limit=50").expect(200);
+  assert.deepEqual(publicList.body.data.map((item) => item.id).sort(), visibleIds);
+  assert.equal(publicList.body.meta.total, 2);
+
+  const mine = await owner.agent.get("/api/treeholes/mine?limit=50").expect(200);
+  const mineIds = mine.body.data.map((item) => item.id);
+  assert.ok(mineIds.includes(freshId) && mineIds.includes(boundaryId));
+  assert.ok(mineIds.includes(futureId), "未到公开时间的定时星星，作者仍能在手记里看到");
+  assert.ok(mineIds.includes(privateId), "私密记录不受公开星星期限影响");
+  assert.equal(mineIds.includes(expiredId), false, "过期公开星星不应再出现在我的列表");
+
+  const realtime = await other.agent.get("/api/stats/realtime?limit=50").expect(200);
+  assert.equal(realtime.body.data.total, 2);
+  assert.deepEqual(realtime.body.data.stars.map((star) => star.id).sort(), visibleIds);
+
+  const today = formatDateOnly(new Date());
+  const daily = await request(app).get(`/api/stats/daily?date=${today}`).expect(200);
+  assert.equal(daily.body.data.total, 2, "过期的公开星星不再计入每日情绪统计");
+  const weekly = await request(app).get(`/api/stats/weekly?start=${today}`).expect(200);
+  assert.equal(weekly.body.data.total, 2, "过期的公开星星不再计入每周情绪统计");
+
+  for (const actor of [owner, other]) {
+    await actor.agent.get(`/api/treeholes/${expiredId}`).expect(404);
+  }
+  await owner.agent.delete(`/api/treeholes/${expiredId}`).expect(404);
+  await other.agent.post(`/api/treeholes/${expiredId}/resonate`).expect(404);
+
+  await other.agent.get(`/api/treeholes/${freshId}`).expect(200);
+  await other.agent.get(`/api/treeholes/${boundaryId}`).expect(200);
+  await other.agent.post(`/api/treeholes/${freshId}/resonate`).expect(200);
+  await owner.agent.get(`/api/treeholes/${futureId}`).expect(200);
+  await other.agent.get(`/api/treeholes/${futureId}`).expect(404);
+  await owner.agent.get(`/api/treeholes/${privateId}`).expect(200);
+  await other.agent.get(`/api/treeholes/${privateId}`).expect(404);
+
+  const purged = await purgeExpiredPublicStars();
+  assert.equal(purged.deleted, 1, "只清理真正超过期限的公开星星");
+  assert.equal(purged.resonances, 1, "同时清理过期星星的共鸣记录");
+  assert.equal(await Treehole.findById(expiredId), null);
+  assert.equal(await Resonance.countDocuments({ treeholeId: expiredId }), 0);
+  assert.ok(await Treehole.findById(freshId));
+  assert.ok(await Treehole.findById(boundaryId));
+  assert.ok(await Treehole.findById(futureId));
+  assert.ok(await Treehole.findById(privateId), "定时星星与私密记录不能被清理");
 });
 
 test("元信息与支持资源可被前端直接读取", async () => {

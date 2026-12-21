@@ -8,6 +8,11 @@ const { recordModerationEvent } = require("../services/audit");
 const { generateComfort, localComfort } = require("../services/comfort");
 const { ANALYZER_VERSION, withSpread } = require("../services/analyzer");
 const { analyzeSmart } = require("../services/llmAnalyzer");
+const {
+  activePublicStarFilter,
+  ownerVisibleTreeholeFilter,
+  isExpiredPublicStar,
+} = require("../services/starLifecycle");
 const { serializeTreehole } = require("../serializers/treehole");
 const { AppError } = require("../utils/errors");
 const { parseDateInput } = require("../utils/date");
@@ -160,11 +165,7 @@ async function listPublicTreeholes(req, res) {
   const { page, limit, emotion, sceneTag, sort } = req.validated.query;
   const now = new Date();
 
-  const filter = {
-    isPublic: true,
-    status: "active",
-    publishAt: { $lte: now },
-  };
+  const filter = activePublicStarFilter(now);
   if (emotion) filter.emotion = emotion;
   if (sceneTag) filter.sceneTag = sceneTag;
 
@@ -199,7 +200,7 @@ async function listPublicTreeholes(req, res) {
 
 async function listMyTreeholes(req, res) {
   const { page, limit, emotion, sceneTag, sort } = req.validated.query;
-  const filter = { anonymousId: req.anonymousId, status: "active" };
+  const filter = ownerVisibleTreeholeFilter(req.anonymousId, new Date());
   if (emotion) filter.emotion = emotion;
   if (sceneTag) filter.sceneTag = sceneTag;
 
@@ -229,8 +230,13 @@ async function getTreehole(req, res) {
     throw AppError.notFound("这条树洞不存在，或已经被收起来了", "TREEHOLE_NOT_FOUND");
   }
 
+  const now = new Date();
+  if (isExpiredPublicStar(doc, now)) {
+    throw AppError.notFound("这条公开心事已经消失了", "TREEHOLE_NOT_FOUND");
+  }
+
   const isMine = doc.anonymousId === req.anonymousId;
-  const isPublished = Boolean(doc.isPublic) && new Date(doc.publishAt).getTime() <= Date.now();
+  const isPublished = Boolean(doc.isPublic) && new Date(doc.publishAt).getTime() <= now.getTime();
 
   // 私密 / 定时未公开的树洞，对其他人一律表现为“不存在”。
   if (!isMine && !isPublished) {
@@ -261,8 +267,7 @@ async function deleteTreehole(req, res) {
   const { id } = req.validated.params;
   const doc = await Treehole.findOne({
     _id: id,
-    anonymousId: req.anonymousId,
-    status: "active",
+    ...ownerVisibleTreeholeFilter(req.anonymousId, new Date()),
   });
 
   if (!doc) {
@@ -290,15 +295,13 @@ async function toggleResonance(req, res) {
   const now = new Date();
   const treehole = await Treehole.findOne({
     _id: id,
-    isPublic: true,
-    status: "active",
-    publishAt: { $lte: now },
+    ...activePublicStarFilter(now),
   })
     .select("+anonymousId")
     .lean();
 
   if (!treehole) {
-    throw AppError.notFound("这条树洞不存在，或还没有到公开时间", "TREEHOLE_NOT_FOUND");
+    throw AppError.notFound("这条树洞不存在、已经消失，或还没有到公开时间", "TREEHOLE_NOT_FOUND");
   }
 
   if (treehole.anonymousId === req.anonymousId) {

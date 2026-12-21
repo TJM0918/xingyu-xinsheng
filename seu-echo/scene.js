@@ -117,7 +117,7 @@ function mode(k){
  if(k===0&&net.ready&&Date.now()-net.at>30000)refreshSky(true).catch(()=>{})
  if(k===1&&net.session){refreshMail(true).catch(()=>{});refreshInbox(true).catch(()=>{})}
 }
-function aboutLab(){modal('星语心声','<p>你点亮的心事，其他同学能看到；你投出的纸船，会漂到某个人手里；私密手记用密码加密后只保存在这台设备上，忘记密码无法找回。</p><p>不要留下手机号、社交账号。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
+function aboutLab(){modal('星语心声','<p>你点亮的心事，其他同学能看到，公开 10 天后会从星海消失；你投出的纸船，会漂到某个人手里；私密手记用密码加密后只保存在这台设备上，忘记密码无法找回。</p><p>不要留下手机号、社交账号。</p><p>湖畔拾光中，左右滑动切换月份，点日期打开日历，点长椅上的本子查看当天记录。光影随手记色调变化，天气为艺术效果。</p><div class="actions"><button class="outline" id="motionSwitch">'+(motion?'减少动效':'恢复动效')+'</button><button class="outline" onclick="replay()">重看序章</button></div>');q('#motionSwitch').onclick=()=>{motion=!motion;transit=null;depth=+(view===1);solar=+(view===2);fx=null;trip=null;dirty=true;dlg.close()}}
 function enter(){q('#opening')?.remove();dirty=true}
 function replay(){try{sessionStorage.removeItem('tide-intro')}catch{}dlg.close();mode(0);document.body.append(intro.cloneNode(true));showIntro()}
 const intro=q('#opening').cloneNode(true)

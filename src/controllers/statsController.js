@@ -13,6 +13,7 @@ const {
   startOfWeekShanghai,
 } = require("../utils/date");
 const { AppError } = require("../utils/errors");
+const { activePublicStarFilter } = require("../services/starLifecycle");
 
 const EMOTION_VALENCE = Object.freeze({
   positive: 0.65,
@@ -118,9 +119,7 @@ function shapeHourly(hourRows) {
 
 function buildMatch({ from, to, now = new Date() }) {
   return {
-    isPublic: true,
-    status: "active",
-    publishAt: { $lte: now },
+    ...activePublicStarFilter(now),
     createdAt: { $gte: from, $lt: to },
   };
 }
@@ -307,11 +306,7 @@ async function getWeeklyStats(req, res) {
 async function getRealtimeStats(req, res) {
   const { limit } = req.validated.query;
   const now = new Date();
-  const match = {
-    isPublic: true,
-    status: "active",
-    publishAt: { $lte: now },
-  };
+  const match = activePublicStarFilter(now);
 
   const [facetRows, stars] = await Promise.all([
     Treehole.aggregate([

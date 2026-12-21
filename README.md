@@ -23,6 +23,7 @@
 - 公开 / 私密严格隔离，私密内容不会进入公开列表、统计或星空数据。
 - 情绪由系统在提交时静默分析，只用于给星星上色；公开池不展示个人情绪/强度。
 - 时间胶囊：`publishAt` 在未来时，仅本人可见；到点后自动进入公开时序流。
+- 星星有 **10 天展示期限**：从 `publishAt` 到点公开起算，超过 10 天的公开心事会从公开列表、实时星图、统计和共鸣入口消失；后台会定期清理这些过期记录及关联共鸣。`publishAt` 在未来的定时星星还没开始展示，不提前消耗期限；私密记录没有这个期限。
 - 公开池只按**发布时间**排序，提供 `latest` / `oldest`，**没有热度榜、没有算法推荐、没有评论区**。时间胶囊到点后会作为“新公开”出现在流顶部，同时保留原始创建时间。
 - 「我也有同感」按匿名 ID 去重，可切换；不能给自己的树洞点。
 - 删除树洞会同步清理共鸣记录。
@@ -677,7 +678,7 @@ await fetch("http://localhost:3000/api/treeholes", {
 
 现在页面实际调用的接口：
 
-- **星海拾语**：打开时 `GET /api/stats/realtime?limit=100` 一把拉齐公开心事（`data.stars[]`，每项含 `id` / `content` / `valence` / `arousal` / `dominantEmotion` / `resonanceCount` / `resonated` / `isMine` / `isLatestMine` / `sceneTagLabel` / `campusLocationLabel` / `publishAt` / `createdAt`）；发布走 `POST /api/treeholes`（`isPublic:true`、`mode:'public'`、`campusLocation` 来自页面地点选择）；「我也有同感」走 `POST /api/treeholes/:id/resonate`（切换式，再点一次取消）；删除自己的心事走 `DELETE /api/treeholes/:id`。
+- **星海拾语**：打开时 `GET /api/stats/realtime?limit=100` 一把拉齐还在展示期限内的公开心事（`data.stars[]`，每项含 `id` / `content` / `valence` / `arousal` / `dominantEmotion` / `resonanceCount` / `resonated` / `isMine` / `isLatestMine` / `sceneTagLabel` / `campusLocationLabel` / `publishAt` / `createdAt`）；发布走 `POST /api/treeholes`（`isPublic:true`、`mode:'public'`、`campusLocation` 来自页面地点选择）；「我也有同感」走 `POST /api/treeholes/:id/resonate`（切换式，再点一次取消）；删除自己的心事走 `DELETE /api/treeholes/:id`。公开心事从 `publishAt` 起超过 10 天后不再出现在任何公开读取、统计或互动接口中，并由后台清理。
 - **湖畔漂信**：寄出的纸信一律进公共漂流池 —— `POST /api/mailbox` **不带 `toId`** 时 `isPool:true`，任何同学都可能捡到；捡信用 `GET /api/mailbox/pool`；回信 `POST /api/mailbox/:id/reply`，回信寄回原信作者；作者用 `GET /api/mailbox/inbox` 收信（`meta.unreadCount` 做菜单角标），用 `GET /api/mailbox/sent` 看自己投出的信，用 `PATCH /api/mailbox/:id/read` 标记已读。
 - **风控仍然生效**：公开内容含手机号、挂人、攻击 → `422 CONTENT_NEEDS_REWRITE`；信件含联系方式 → `422 MAILBOX_BOUNDARY`；危机表达 → `422 CRISIS_SUPPORT`，页面会弹出求助卡片。
 - **限流**：发布心事、点共鸣、删心事共用 write 档 30 次 / 10 分钟；寄信与回信共用 mail 档 20 次 / 小时；全局限流 300 次 / 15 分钟。

@@ -4,9 +4,29 @@ const config = require("./config");
 const { connectDatabase, disconnectDatabase } = require("./config/database");
 const { createApp } = require("./app");
 const { runEmotionBackfill } = require("./services/backfill");
+const { purgeExpiredPublicStars } = require("./services/starLifecycle");
 
 let server = null;
 let shuttingDown = false;
+let expirySweepTimer = null;
+const EXPIRY_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
+
+function sweepExpiredStars() {
+  purgeExpiredPublicStars()
+    .then(({ deleted, resonances }) => {
+      if (deleted || resonances) {
+        console.info(`[star-expiry] 清理过期公开心事 ${deleted} 条、关联共鸣 ${resonances} 条`);
+      }
+    })
+    .catch((error) => console.warn("[star-expiry] 清理失败：", error.message));
+}
+
+function startExpirySweep() {
+  if (expirySweepTimer) return;
+  sweepExpiredStars();
+  expirySweepTimer = setInterval(sweepExpiredStars, EXPIRY_SWEEP_INTERVAL_MS);
+  expirySweepTimer.unref?.();
+}
 
 async function start() {
   const app = createApp();
@@ -47,6 +67,8 @@ function connectWithRetry(attempt = 0) {
   connectDatabase()
     .then(() => {
       console.info("[mongo] 数据库已就绪");
+      // 查询过滤负责到点立即不可见；定时清理再把过期的公开心事与共鸣从库里真正删掉。
+      startExpirySweep();
       // 历史数据回填：不阻塞启动，失败只记日志。
       if (config.env !== "test") {
         runEmotionBackfill()
@@ -69,6 +91,10 @@ async function stop(signal = "manual") {
   if (shuttingDown) return;
   shuttingDown = true;
   console.info(`[server] shutting down (${signal})...`);
+  if (expirySweepTimer) {
+    clearInterval(expirySweepTimer);
+    expirySweepTimer = null;
+  }
 
   if (server) {
     await new Promise((resolve) => server.close(() => resolve()));
