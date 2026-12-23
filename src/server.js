@@ -5,48 +5,11 @@ const { connectDatabase, disconnectDatabase } = require("./config/database");
 const { createApp } = require("./app");
 const { runEmotionBackfill } = require("./services/backfill");
 const { purgeExpiredPublicStars } = require("./services/starLifecycle");
-const Treehole = require("./models/Treehole");
-const Resonance = require("./models/Resonance");
-const Mailbox = require("./models/Mailbox");
-const ModerationLog = require("./models/ModerationLog");
 
 let server = null;
 let shuttingDown = false;
 let expirySweepTimer = null;
 const EXPIRY_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
-
-// 一次性清理：删除北京时间 2026-12-21 00:00 之前（即 12-20 及更早）的全部业务数据。
-// 截止时间：2026-12-20T16:00:00Z；执行后立即撤回本段代码。
-const PURGE_BEFORE = new Date("2026-12-20T16:00:00.000Z");
-
-async function purgeDataBeforeCutoff() {
-  const oldTreeholes = await Treehole.find({ createdAt: { $lt: PURGE_BEFORE } })
-    .select("_id")
-    .lean();
-  const oldTreeholeIds = oldTreeholes.map((doc) => doc._id);
-  const oldThreadIds = await Mailbox.distinct("threadId", {
-    createdAt: { $lt: PURGE_BEFORE },
-  });
-
-  const resonanceFilter = oldTreeholeIds.length
-    ? { $or: [{ createdAt: { $lt: PURGE_BEFORE } }, { treeholeId: { $in: oldTreeholeIds } }] }
-    : { createdAt: { $lt: PURGE_BEFORE } };
-
-  const [treeholes, resonances, mailboxes, moderationLogs] = await Promise.all([
-    oldTreeholeIds.length
-      ? Treehole.deleteMany({ _id: { $in: oldTreeholeIds } })
-      : { deletedCount: 0 },
-    Resonance.deleteMany(resonanceFilter),
-    oldThreadIds.length
-      ? Mailbox.deleteMany({ threadId: { $in: oldThreadIds } })
-      : { deletedCount: 0 },
-    ModerationLog.deleteMany({ createdAt: { $lt: PURGE_BEFORE } }),
-  ]);
-
-  console.info(
-    `[data-cleanup] cutoff=${PURGE_BEFORE.toISOString()} 已删除：心事 ${treeholes.deletedCount} 条、共鸣 ${resonances.deletedCount} 条、信箱（整段旧对话） ${mailboxes.deletedCount} 封、审核日志 ${moderationLogs.deletedCount} 条`
-  );
-}
 
 function sweepExpiredStars() {
   purgeExpiredPublicStars()
@@ -104,9 +67,6 @@ function connectWithRetry(attempt = 0) {
   connectDatabase()
     .then(() => {
       console.info("[mongo] 数据库已就绪");
-      purgeDataBeforeCutoff().catch((error) =>
-        console.error("[data-cleanup] 清理失败：", error.message)
-      );
       // 查询过滤负责到点立即不可见；定时清理再把过期的公开心事与共鸣从库里真正删掉。
       startExpirySweep();
       // 历史数据回填：不阻塞启动，失败只记日志。
