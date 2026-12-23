@@ -8,60 +8,43 @@ const { purgeExpiredPublicStars } = require("./services/starLifecycle");
 const Treehole = require("./models/Treehole");
 const Resonance = require("./models/Resonance");
 const Mailbox = require("./models/Mailbox");
+const ModerationLog = require("./models/ModerationLog");
 
 let server = null;
 let shuttingDown = false;
 let expirySweepTimer = null;
 const EXPIRY_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
-// 一次性清理：移除此前 seed-demo 写入线上的测试心事与漂流信，执行后立即撤回本段代码。
-const SEEDED_TEST_STARS = [
-  ["6b2791ebc32fd2920a950365", "图书馆四楼靠窗的位置，今天终于把论文改完了。"],
-  ["6b2791efc32fd2920a950366", "实验报告拖了三周，今晚总算交了，感觉整个人轻了一点。"],
-  ["6b2791f4c32fd2920a950367", "期末周第二天，咖啡已经不管用了，但看到同桌也在熬，突然没那么孤单。"],
-  ["6b2791fac32fd2920a950368", "今天食堂阿姨多给了一勺菜，心情莫名变好。"],
-  ["6b2791ffc32fd2920a950369", "和室友一起把宿舍大扫除了一遍，累但很解压。"],
-  ["6b279204c32fd2920a95036a", "投了十几份简历，终于有一个约面试了。"],
-  ["6b279207c32fd2920a95036b", "第一次去四牌楼，梧桐树比照片里还好看。"],
-  ["6b27920cc32fd2920a95036c", "小组作业终于分工清楚了，原来大家不是不愿意，是没好好说。"],
-  ["6b27920fc32fd2920a95036d", "给家里打电话，妈妈说别太省，挂了以后有点想哭。"],
-  ["6b279215c32fd2920a95036e", "操场跑完三圈，脑子里的噪音小了一点。"],
-  ["6b279219c32fd2920a95036f", "保研名单还没出，每天醒来第一件事就是刷新。"],
-  ["6b27921dc32fd2920a950370", "今天什么都没做成，但也没有很糟，就这样吧。"],
-];
-const SEEDED_TEST_LETTERS = [
-  ["6b27921ec32fd2920a950371", "如果你也常在图书馆待到闭馆，记得给自己留一盏回宿舍的灯。"],
-  ["6b27921ec32fd2920a950373", "今天在食堂看到一个很像你的人，突然想起一些旧事。祝你一切都好。"],
-  ["6b279220c32fd2920a950375", "最近有点撑不住，但还是想跟捡到这封信的人说一句：辛苦了。"],
-  ["6b279221c32fd2920a950377", "下雨天别忘了带伞。没带也没关系，淋一点雨不会怎么样。"],
-];
+// 一次性清理：删除北京时间 2026-12-21 00:00 之前（即 12-20 及更早）的全部业务数据。
+// 截止时间：2026-12-20T16:00:00Z；执行后立即撤回本段代码。
+const PURGE_BEFORE = new Date("2026-12-20T16:00:00.000Z");
 
-async function purgeSeededTestData() {
-  const starIds = SEEDED_TEST_STARS.map(([id]) => id);
-  const letterIds = SEEDED_TEST_LETTERS.map(([id]) => id);
-  const expectedStars = new Map(SEEDED_TEST_STARS);
-  const expectedLetters = new Map(SEEDED_TEST_LETTERS);
+async function purgeDataBeforeCutoff() {
+  const oldTreeholes = await Treehole.find({ createdAt: { $lt: PURGE_BEFORE } })
+    .select("_id")
+    .lean();
+  const oldTreeholeIds = oldTreeholes.map((doc) => doc._id);
+  const oldThreadIds = await Mailbox.distinct("threadId", {
+    createdAt: { $lt: PURGE_BEFORE },
+  });
 
-  const [stars, letters] = await Promise.all([
-    Treehole.find({ _id: { $in: starIds } }).select("_id content isPublic").lean(),
-    Mailbox.find({ _id: { $in: letterIds } }).select("_id content isPool").lean(),
+  const resonanceFilter = oldTreeholeIds.length
+    ? { $or: [{ createdAt: { $lt: PURGE_BEFORE } }, { treeholeId: { $in: oldTreeholeIds } }] }
+    : { createdAt: { $lt: PURGE_BEFORE } };
+
+  const [treeholes, resonances, mailboxes, moderationLogs] = await Promise.all([
+    oldTreeholeIds.length
+      ? Treehole.deleteMany({ _id: { $in: oldTreeholeIds } })
+      : { deletedCount: 0 },
+    Resonance.deleteMany(resonanceFilter),
+    oldThreadIds.length
+      ? Mailbox.deleteMany({ threadId: { $in: oldThreadIds } })
+      : { deletedCount: 0 },
+    ModerationLog.deleteMany({ createdAt: { $lt: PURGE_BEFORE } }),
   ]);
 
-  const mismatched =
-    stars.some((doc) => !doc.isPublic || expectedStars.get(String(doc._id)) !== doc.content) ||
-    letters.some((doc) => !doc.isPool || expectedLetters.get(String(doc._id)) !== doc.content);
-  if (mismatched) {
-    console.warn("[seed-cleanup] ID 与预期正文不匹配，已放弃清理");
-    return;
-  }
-
-  const [resonances, deletedStars, deletedLetters] = await Promise.all([
-    Resonance.deleteMany({ treeholeId: { $in: starIds } }),
-    Treehole.deleteMany({ _id: { $in: starIds } }),
-    Mailbox.deleteMany({ threadId: { $in: letterIds } }),
-  ]);
   console.info(
-    `[seed-cleanup] 已清理测试心事 ${deletedStars.deletedCount} 条、关联共鸣 ${resonances.deletedCount} 条、漂流信及回信 ${deletedLetters.deletedCount} 封`
+    `[data-cleanup] cutoff=${PURGE_BEFORE.toISOString()} 已删除：心事 ${treeholes.deletedCount} 条、共鸣 ${resonances.deletedCount} 条、信箱（整段旧对话） ${mailboxes.deletedCount} 封、审核日志 ${moderationLogs.deletedCount} 条`
   );
 }
 
@@ -121,8 +104,8 @@ function connectWithRetry(attempt = 0) {
   connectDatabase()
     .then(() => {
       console.info("[mongo] 数据库已就绪");
-      purgeSeededTestData().catch((error) =>
-        console.error("[seed-cleanup] 清理失败：", error.message)
+      purgeDataBeforeCutoff().catch((error) =>
+        console.error("[data-cleanup] 清理失败：", error.message)
       );
       // 查询过滤负责到点立即不可见；定时清理再把过期的公开心事与共鸣从库里真正删掉。
       startExpirySweep();
