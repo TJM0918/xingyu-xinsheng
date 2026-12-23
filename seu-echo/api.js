@@ -68,12 +68,15 @@ async function analyzeMood(text){
 const WISH_PUBLISH_TIMEOUT=10000
 function starToItem(s){
   const v=typeof s.valence==='number'?s.valence:0,a=typeof s.arousal==='number'?s.arousal:.5
+  const time=s.createdAt?Date.parse(s.createdAt):Date.now()
+  const published=s.publishAt?Date.parse(s.publishAt):time
   return{
     id:String(s.id),
     text:s.content||'',
     place:s.campusLocationLabel||s.sceneTagLabel||'校园',
     scene:s.sceneTagLabel||'',
-    time:s.createdAt?Date.parse(s.createdAt):Date.now(),
+    time,
+    publishedAt:Number.isFinite(published)?published:time,
     v,a,
     tone:-1,
     col:palette[toneOf(s.dominantEmotion)],
@@ -128,6 +131,22 @@ function mailToItem(m){
 async function loadPool(){
   const p=await api('/api/mailbox/pool?limit=12')
   const rows=p.data&&Array.isArray(p.data)?p.data:[]
+  const hide=new Set(net.hidden)
+  letters.splice(0,letters.length,...rows.filter(m=>!hide.has(String(m.id))).map(mailToItem))
+  dirty=true
+  return letters.length
+}
+async function loadPoolOverview(){
+  // 总览逐页取完，避免只看到前 12 封；场景里的纸船仍保持轻量。
+  let page=1,hasMore=true
+  const rows=[]
+  while(hasMore){
+    const p=await api('/api/mailbox/pool?page='+page+'&limit=50')
+    const batch=p.data&&Array.isArray(p.data)?p.data:[]
+    rows.push(...batch)
+    hasMore=Boolean(p.meta&&p.meta.hasMore)&&batch.length>0
+    page++
+  }
   const hide=new Set(net.hidden)
   letters.splice(0,letters.length,...rows.filter(m=>!hide.has(String(m.id))).map(mailToItem))
   dirty=true

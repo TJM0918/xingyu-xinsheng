@@ -417,12 +417,15 @@ async function analyzeMood(text){
 const WISH_PUBLISH_TIMEOUT=10000
 function starToItem(s){
   const v=typeof s.valence==='number'?s.valence:0,a=typeof s.arousal==='number'?s.arousal:.5
+  const time=s.createdAt?Date.parse(s.createdAt):Date.now()
+  const published=s.publishAt?Date.parse(s.publishAt):time
   return{
     id:String(s.id),
     text:s.content||'',
     place:s.campusLocationLabel||s.sceneTagLabel||'校园',
     scene:s.sceneTagLabel||'',
-    time:s.createdAt?Date.parse(s.createdAt):Date.now(),
+    time,
+    publishedAt:Number.isFinite(published)?published:time,
     v,a,
     tone:-1,
     col:palette[toneOf(s.dominantEmotion)],
@@ -477,6 +480,22 @@ function mailToItem(m){
 async function loadPool(){
   const p=await api('/api/mailbox/pool?limit=12')
   const rows=p.data&&Array.isArray(p.data)?p.data:[]
+  const hide=new Set(net.hidden)
+  letters.splice(0,letters.length,...rows.filter(m=>!hide.has(String(m.id))).map(mailToItem))
+  dirty=true
+  return letters.length
+}
+async function loadPoolOverview(){
+  // 总览逐页取完，避免只看到前 12 封；场景里的纸船仍保持轻量。
+  let page=1,hasMore=true
+  const rows=[]
+  while(hasMore){
+    const p=await api('/api/mailbox/pool?page='+page+'&limit=50')
+    const batch=p.data&&Array.isArray(p.data)?p.data:[]
+    rows.push(...batch)
+    hasMore=Boolean(p.meta&&p.meta.hasMore)&&batch.length>0
+    page++
+  }
   const hide=new Set(net.hidden)
   letters.splice(0,letters.length,...rows.filter(m=>!hide.has(String(m.id))).map(mailToItem))
   dirty=true
@@ -562,6 +581,12 @@ async function boot(){
 const places=['九龙湖','图书馆','桃园食堂','四牌楼','教学楼','宿舍','校园一角']
 const pub=[],priv=[],letters=[],sent=[],inboxed=[]
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function minuteTime(value){
+ const ms=typeof value==='number'?value:Date.parse(value)
+ if(!Number.isFinite(ms))return ''
+ const d=new Date(ms),p=n=>String(n).padStart(2,'0')
+ return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())
+}
 function toast2(t){let el=q('.note');el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,3000)}
 function modal(title,body){if(echo)endEcho();dlg.innerHTML='<div class="between"><small class="gold">东南大学　/　校园信箱</small><button class="close" aria-label="关闭" onclick="dlg.close()">×</button></div><h2>'+title+'</h2>'+body;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function options(a){return a.map(x=>'<option>'+x+'</option>').join('')}
@@ -711,18 +736,35 @@ return
 }
 }}
 
+function skyOverviewMeta(s){
+ const status=s.archived?' · ✧ 星空存档':s.mine?' · 我写的':' · 同校同学'
+ let meta=esc(s.place)+status
+ if(!view){
+  const when=minuteTime(Number.isFinite(s.publishedAt)?s.publishedAt:s.time)
+  if(when)meta+=' · '+when
+  meta+=' · 心情：'+esc(s.dom||'未识别')
+ }
+ if(s.liked)meta+=' · ✦ 已同感'
+ return meta
+}
 function listSky(){
  if(view===2&&typeof vaultRequire==='function'&&!vaultRequire(()=>listSky()))return
-const placesHere=[...new Set(shown.map(s=>s.place))]
-modal(view?'我的手记':'校园心事',(view?'':'<select id="area" aria-label="筛选地点" onchange="filterPlace=this.value;listSky()">'+options(['全部地点',...placesHere])+'</select>')+([...shown].reverse().filter(s=>!filterPlace||filterPlace==='全部地点'||filterPlace===s.place).map(s=>'<button class="row" onclick="readStar('+shown.indexOf(s)+')"><small>'+esc(s.place)+(s.archived?' · ✧ 星空存档':s.mine?' · 我写的':' · 同校同学')+(s.liked?'　✦ 已同感':'')+'</small><span>'+esc(s.text)+'</span></button>').join('')||'<p>这里还没有记录。</p>'))
-if(filterPlace&&q('#area'))q('#area').value=filterPlace
+ const placesHere=[...new Set(shown.map(s=>s.place))]
+ const rows=[...shown].reverse().filter(s=>!filterPlace||filterPlace==='全部地点'||filterPlace===s.place)
+ modal(view?'我的手记':'校园心事',(view?'':'<select id="area" aria-label="筛选地点" onchange="filterPlace=this.value;listSky()">'+options(['全部地点',...placesHere])+'</select>')+(rows.map(s=>'<button class="row" onclick="readStar('+shown.indexOf(s)+')"><small>'+skyOverviewMeta(s)+'</small><span>'+esc(s.text)+'</span></button>').join('')||'<p>这里还没有记录。</p>'))
+ if(filterPlace&&q('#area'))q('#area').value=filterPlace
 }
 function readStar(i){
-selected=i;let s=shown[i]
-if(!s)return
-if(view===2&&s.time){choose(s.day?new Date(s.day+"T12:00:00"):new Date(s.time));tint=s.col||null}
-if(!view){tips.read=1;afterRead=true;save()}
-modal(s.time?s.place+' · '+(s.day||new Date(s.time).toLocaleDateString()):s.place,'<small>'+(s.archived?'✧ 星空存档':s.mine?'我写的':view?'湖畔手记':'同校同学')+'</small><p class="copy">'+esc(s.text)+'</p>'+(s.dom?'<small>'+(view?'心情':'情绪')+' · '+esc(s.dom)+'</small>':'')+(!view?'<small>✦ '+(s.count||0)+' 人同感</small>':'')+'<div class="between"><button class="outline" onclick="listSky()">返回列表</button>'+(s.mine||view?'<button onclick="removeItem()">删除</button>':'<button class="primary echoBtn" onclick="resonate()">'+(s.liked?'收回同感':'✧ 我也有同感')+'</button>')+'</div>')
+ selected=i;let s=shown[i]
+ if(!s)return
+ if(view===2&&s.time){choose(s.day?new Date(s.day+"T12:00:00"):new Date(s.time));tint=s.col||null}
+ if(!view){tips.read=1;afterRead=true;save()}
+ let title=esc(s.place)
+ if(!view){
+  const when=minuteTime(Number.isFinite(s.publishedAt)?s.publishedAt:s.time)
+  if(when)title+=' · '+when
+ }else if(s.time)title+=' · '+(s.day||new Date(s.time).toLocaleDateString())
+ modal(title,'<small>'+(s.archived?'✧ 星空存档':s.mine?'我写的':view?'湖畔手记':'同校同学')+'</small><p class="copy">'+esc(s.text)+'</p>'+(s.dom?'<small>'+(view?'心情':'情绪')+' · '+esc(s.dom)+'</small>':'')+(!view?'<small>✦ '+(s.count||0)+' 人同感</small>':'')+'<div class="between"><button class="outline" onclick="listSky()">返回列表</button>'+(s.mine||view?'<button onclick="removeItem()">删除</button>':'<button class="primary echoBtn" onclick="resonate()">'+(s.liked?'收回同感':'✧ 我也有同感')+'</button>')+'</div>')
 }
 function removeItem(){
 let s=shown[selected],a=!view&&priv.find(x=>x.archived&&x.time===s.time)
@@ -734,27 +776,37 @@ if(!view&&s.id){try{await removeTreehole(s.id)}catch(err){fail(err);return}}
 }
 }
 function readMail(){
-let m=letters[idx]
-if(!m)return modal('信箱暂空','<p>这一趟湖面上没有新的信。</p>')
-modal('一封校园来信','<div class="paper"><small>'+esc(m.from)+'</small><p class="copy">'+esc(m.text)+'</p></div>'+(m.reply?'<small>你的回信：'+esc(m.reply)+'</small>':'')+'<div class="actions"><button onclick="skip()">不再接收这封</button><button class="outline" onclick="idx=(idx+1)%letters.length;readMail()">下一封</button><button class="primary" '+(m.replied?'disabled>已回信':'onclick="compose(true)">回信')+'</button></div>')
+ let m=letters[idx]
+ if(!m)return modal('信箱暂空','<p>这一趟湖面上没有新的信。</p>')
+ const when=minuteTime(m.time)
+ modal('一封校园来信','<div class="paper"><small>'+esc(m.from)+(when?' · '+when:'')+'</small><p class="copy">'+esc(m.text)+'</p></div>'+(m.reply?'<small>你的回信：'+esc(m.reply)+'</small>':'')+'<div class="actions"><button class="outline" onclick="listBoats()">纸船总览</button><button onclick="skip()">不再接收这封</button><button class="outline" onclick="idx=(idx+1)%letters.length;readMail()">下一封</button><button class="primary" '+(m.replied?'disabled>已回信':'onclick="compose(true)">回信')+'</button></div>')
 }
 function skip(){if(letters[idx])hideMail(letters[idx].id);letters.splice(idx,1);idx=0;mode(1);readMail()}
+async function listBoats(){
+ try{await loadPoolOverview()}catch(e){fail(e);return}
+ const rows=letters.map((m,i)=>{
+  const when=minuteTime(m.time)
+  return '<button class="row" onclick="idx='+i+';readMail()"><small>'+esc(m.from)+(when?' · '+when:'')+'</small><span>'+esc(m.text)+'</span></button>'
+ }).join('')
+ modal('纸船总览',rows||'<p>湖面上还没有漂来的信。</p>')
+}
 async function outbox(){
-try{await loadSent()}catch(e){fail(e);return}
-modal('寄出的信',sent.map(m=>'<div class="row"><small>漂流池 · '+new Date(m.time).toLocaleString()+'</small><p style="white-space:pre-wrap">'+esc(m.text)+'</p></div>').join('')||'<p>你还没有寄出过信。</p>')
+ try{await loadSent()}catch(e){fail(e);return}
+ modal('寄出的信',sent.map(m=>'<div class="row"><small>漂流池 · '+minuteTime(m.time)+'</small><p style="white-space:pre-wrap">'+esc(m.text)+'</p></div>').join('')||'<p>你还没有寄出过信。</p>')
 }
 
 // 收到的信：别人捡到你的纸船后的回信。打开即标记已读。
 async function inboxList(){
-try{await loadInbox()}catch(e){fail(e);return}
-modal('收到的信',inboxed.map((m,i)=>'<button class="row" onclick="readInbox('+i+')"><small>'+esc(m.from)+(m.unread?' · 未读':'')+' · '+new Date(m.time).toLocaleString()+'</small><span>'+esc(m.text)+'</span></button>').join('')||'<p>还没有人回信。投一封纸船出去，等一位同学捡起。</p>')
+ try{await loadInbox()}catch(e){fail(e);return}
+ modal('收到的信',inboxed.map((m,i)=>'<button class="row" onclick="readInbox('+i+')"><small>'+esc(m.from)+(m.unread?' · 未读':'')+' · '+minuteTime(m.time)+'</small><span>'+esc(m.text)+'</span></button>').join('')||'<p>还没有人回信。投一封纸船出去，等一位同学捡起。</p>')
 }
 async function readInbox(i){
 const m=inboxed[i]
 if(!m)return
-await markMailRead(m.id)
-if(m.unread){m.unread=false;net.unread=Math.max(0,(net.unread||0)-1)}
-modal('一封回信','<div class="paper"><small>'+esc(m.from)+'</small><p class="copy">'+esc(m.text)+'</p></div><div class="actions"><button class="outline" onclick="inboxList()">返回</button><button class="primary" onclick="dlg.close()">好</button></div>')
+ await markMailRead(m.id)
+ if(m.unread){m.unread=false;net.unread=Math.max(0,(net.unread||0)-1)}
+ const when=minuteTime(m.time)
+ modal('一封回信','<div class="paper"><small>'+esc(m.from)+(when?' · '+when:'')+'</small><p class="copy">'+esc(m.text)+'</p></div><div class="actions"><button class="outline" onclick="inboxList()">返回</button><button class="primary" onclick="dlg.close()">好</button></div>')
 refreshBadge()
 }
 function saveCrisisDraft(){
@@ -995,7 +1047,7 @@ function wake(){
 for(let ev of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(ev,wake,{passive:true})
 wake()
 function menu(){
- modal('星语心声','<button class="row gold" onclick="'+(view===1?'outbox':'listSky')+'()">'+['浏览全部心事','寄出的信','回看全部手记'][view]+'　›</button>'+(view===1?'<button class="row" onclick="inboxList()">收到的信'+((net.unread||0)?'　·　'+(net.unread>9?'9+':net.unread)+' 未读':'')+'</button>':'')+(view===2?'<button class="row" onclick="'+(vaultUnlocked()?'lockJournal()':'vaultPrompt()')+'">'+(vaultUnlocked()?'锁定湖畔拾光':'解锁湖畔拾光')+'</button><button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>'+(net.ready?'已连接校园信箱 · 心事与来信来自同学':'连接不上校园信箱 · 请检查网络后刷新')+'</small>')
+ modal('星语心声','<button class="row gold" onclick="'+['listSky','listBoats','listSky'][view]+'()">'+['浏览全部心事','纸船总览','回看全部手记'][view]+'　›</button>'+(view===1?'<button class="row" onclick="outbox()">寄出的信</button><button class="row" onclick="inboxList()">收到的信'+((net.unread||0)?'　·　'+(net.unread>9?'9+':net.unread)+' 未读':'')+'</button>':'')+(view===2?'<button class="row" onclick="'+(vaultUnlocked()?'lockJournal()':'vaultPrompt()')+'">'+(vaultUnlocked()?'锁定湖畔拾光':'解锁湖畔拾光')+'</button><button class="row" onclick="calendar()">日历</button><button class="row" onclick="album()">拾光册</button>':'')+(!view?'<button class="row" onclick="dlg.close();setSky(!exploring)">'+(exploring?'回到湖畔':'全屏观星')+'</button>':'')+'<button class="row" id="sound" onclick="audioToggle()">♫　'+(soundOn?'有声':'静音')+'</button><button class="row" onclick="aboutLab()">使用说明与动效设置</button><button class="row" onclick="Object.keys(tips).forEach(k=>delete tips[k]);save();mode(0)">重新开启引导</button><small>'+(net.ready?'已连接校园信箱 · 心事与来信来自同学':'连接不上校园信箱 · 请检查网络后刷新')+'</small>')
 }
 const names=['喜悦','平静','悲伤','焦虑','愤怒','迷茫'],palette=['#ffbf68','#dbeaff','#76bbff','#c799ff','#ff896d','#70e0cc']
 const moodRules=[/开心|快乐|喜欢|好棒|幸福|高兴|哈哈|成功|太好了|终于|爱你|🥰/g,/平静|安静|轻松|安心|晚安|舒服|放松/g,/难过|想家|失落|哭|伤心|孤独|悲伤|失恋|想念|心疼/g,/焦虑|紧张|害怕|担心|压力|失眠|不安|慌/g,/愤怒|生气|气死|烦死|讨厌|可恶|火大/g,/迷茫|不知道|不懂|困惑|怎么办|不确定|犹豫/g]

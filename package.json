@@ -11,7 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "dev:memory": "node scripts/dev-with-memory.js",
-    "test": "node --test --test-concurrency=1 tests/analyzer.test.js tests/api.test.js tests/comfort.test.js tests/date.test.js tests/frontend-api.test.js tests/journal.test.js tests/llmAnalyzer.test.js tests/publishAbort.test.js tests/starLifecycle.test.js tests/vault.test.js tests/wish.test.js",
+    "test": "node --test --test-concurrency=1 tests/analyzer.test.js tests/api.test.js tests/comfort.test.js tests/date.test.js tests/frontend-api.test.js tests/journal.test.js tests/llmAnalyzer.test.js tests/overview.test.js tests/publishAbort.test.js tests/starLifecycle.test.js tests/vault.test.js tests/wish.test.js",
     "test:unit": "node --test tests/analyzer.test.js tests/date.test.js",
     "git-log": "node scripts/git-log.js",
     "seed:demo": "node scripts/seed-demo.js",
