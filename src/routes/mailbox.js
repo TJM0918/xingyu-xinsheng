@@ -12,13 +12,14 @@ const {
   mailboxIdSchema,
   mailboxThreadParamsSchema,
 } = require("../validators/schemas");
-const { mailLimiter } = require("../middleware/rateLimit");
+const { sendLimiter, mailLimiter } = require("../middleware/rateLimit");
 const { asyncHandler } = require("../utils/asyncHandler");
 
 const router = express.Router();
 
 router.post(
   "/",
+  sendLimiter,
   mailLimiter,
   validate(sendMailboxSchema, "body"),
   asyncHandler(controller.sendMail)
@@ -46,6 +47,7 @@ router.get("/unread-count", asyncHandler(controller.unreadCount));
 // POST /api/mailbox/:id/reply { content } 两种写法。
 router.post(
   "/reply",
+  sendLimiter,
   mailLimiter,
   validate(replyByBodySchema, "body"),
   asyncHandler(controller.replyToMail)
@@ -60,6 +62,7 @@ router.get(
 
 router.post(
   "/:id/reply",
+  sendLimiter,
   mailLimiter,
   validate(mailboxIdSchema, "params"),
   validate(replyMailboxBodySchema, "body"),

@@ -681,7 +681,7 @@ await fetch("http://localhost:3000/api/treeholes", {
 - **星海拾语**：打开时 `GET /api/stats/realtime?limit=100` 一把拉齐还在展示期限内的公开心事（`data.stars[]`，每项含 `id` / `content` / `valence` / `arousal` / `dominantEmotion` / `resonanceCount` / `resonated` / `isMine` / `isLatestMine` / `sceneTagLabel` / `campusLocationLabel` / `publishAt` / `createdAt`）；发布走 `POST /api/treeholes`（`isPublic:true`、`mode:'public'`、`campusLocation` 来自页面地点选择）；「我也有同感」走 `POST /api/treeholes/:id/resonate`（切换式，再点一次取消）；删除自己的心事走 `DELETE /api/treeholes/:id`。公开心事从 `publishAt` 起超过 10 天后不再出现在任何公开读取、统计或互动接口中，并由后台清理。
 - **湖畔漂信**：寄出的纸信一律进公共漂流池 —— `POST /api/mailbox` **不带 `toId`** 时 `isPool:true`，任何同学都可能捡到；捡信用 `GET /api/mailbox/pool`；回信 `POST /api/mailbox/:id/reply`，回信寄回原信作者；作者用 `GET /api/mailbox/inbox` 收信（`meta.unreadCount` 做菜单角标），用 `GET /api/mailbox/sent` 看自己投出的信，用 `PATCH /api/mailbox/:id/read` 标记已读。
 - **风控仍然生效**：公开内容含手机号、挂人、攻击 → `422 CONTENT_NEEDS_REWRITE`；信件含联系方式 → `422 MAILBOX_BOUNDARY`；危机表达 → `422 CRISIS_SUPPORT`，页面会弹出求助卡片。
-- **限流**：发布心事、点共鸣、删心事共用 write 档 30 次 / 10 分钟；寄信与回信共用 mail 档 20 次 / 小时；全局限流 300 次 / 15 分钟。
+- **限流**：发布心事、寄信、回信按匿名用户共用 send 档 **1 次 / 分钟**（只有成功发送才计次，校验或审核失败不占额度）；点共鸣、删心事共用 write 档 30 次 / 10 分钟；寄信与回信另有 mail 档 20 次 / 小时；全局限流 300 次 / 15 分钟。
 
 前端需要处理的几个产品规则：
 

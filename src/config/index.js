@@ -87,9 +87,10 @@ const config = Object.freeze({
     retentionDays: readInt("MODERATION_LOG_RETENTION_DAYS", 180, { min: 1, max: 3650 }),
   }),
   rateLimit: Object.freeze({
-    enabled: !isTest && readBool("RATE_LIMIT_ENABLED", true),
+    enabled: readBool("RATE_LIMIT_ENABLED", !isTest),
     globalPer15Min: readInt("RATE_LIMIT_GLOBAL_PER_15MIN", 300, { min: 1 }),
     writePer10Min: readInt("RATE_LIMIT_WRITE_PER_10MIN", 30, { min: 1 }),
+    sendPerMin: readInt("RATE_LIMIT_SEND_PER_MIN", 1, { min: 1 }),
     analyzePerMin: readInt("RATE_LIMIT_ANALYZE_PER_MIN", 60, { min: 1 }),
     mailPerHour: readInt("RATE_LIMIT_MAIL_PER_HOUR", 20, { min: 1 }),
   }),

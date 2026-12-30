@@ -8,13 +8,14 @@ const {
   listTreeholesSchema,
   treeholeIdSchema,
 } = require("../validators/schemas");
-const { writeLimiter } = require("../middleware/rateLimit");
+const { sendLimiter, writeLimiter } = require("../middleware/rateLimit");
 const { asyncHandler } = require("../utils/asyncHandler");
 
 const router = express.Router();
 
 router.post(
   "/",
+  sendLimiter,
   writeLimiter,
   validate(createTreeholeSchema, "body"),
   asyncHandler(controller.createTreehole)

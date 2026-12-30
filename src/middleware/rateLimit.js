@@ -8,10 +8,18 @@ function keyByAnonymous(req) {
   return req.anonymousId || req.ip || "unknown";
 }
 
-function makeLimiter({ windowMs, limit, name, keyGenerator }) {
+function makeLimiter({
+  windowMs,
+  limit,
+  name,
+  keyGenerator,
+  skipFailedRequests = false,
+  message = "请求太频繁了，先慢一点。你的话不会丢，稍后再试一次。",
+}) {
   const options = {
     windowMs,
     limit,
+    skipFailedRequests,
     standardHeaders: "draft-7",
     legacyHeaders: false,
     skip: () => !config.rateLimit.enabled,
@@ -19,7 +27,7 @@ function makeLimiter({ windowMs, limit, name, keyGenerator }) {
     handler: (req, res, next) => {
       next(
         AppError.tooMany(
-          "请求太频繁了，先慢一点。你的话不会丢，稍后再试一次。",
+          message,
           "RATE_LIMITED",
           { limiter: name }
         )
@@ -45,6 +53,16 @@ const writeLimiter = makeLimiter({
   keyGenerator: keyByAnonymous,
 });
 
+// 用户发内容（心事 / 寄信 / 回信）共用这一档：仅成功发送计入额度，校验/审核失败不消耗次数。
+const sendLimiter = makeLimiter({
+  windowMs: 60 * 1000,
+  limit: config.rateLimit.sendPerMin,
+  name: "send",
+  keyGenerator: keyByAnonymous,
+  skipFailedRequests: true,
+  message: "一分钟内只能发送一条，请稍后再试。",
+});
+
 const analyzeLimiter = makeLimiter({
   windowMs: 60 * 1000,
   limit: config.rateLimit.analyzePerMin,
@@ -66,4 +84,4 @@ const sessionLimiter = makeLimiter({
   keyGenerator: keyByAnonymous,
 });
 
-module.exports = { globalLimiter, writeLimiter, analyzeLimiter, mailLimiter, sessionLimiter };
+module.exports = { globalLimiter, writeLimiter, sendLimiter, analyzeLimiter, mailLimiter, sessionLimiter };

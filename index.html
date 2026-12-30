@@ -557,7 +557,7 @@ function supportCard(support,draft){
 function fail(e){
   const code=(e&&e.code)||''
   if(code==='CRISIS_SUPPORT'){supportCard(e.details&&e.details.support);return}
-  if(code==='RATE_LIMITED'){toast2('慢一点，稍后再试一次');return}
+  if(code==='RATE_LIMITED'){toast2((e&&e.message)||'慢一点，稍后再试一次');return}
   if(code==='CONTENT_NEEDS_REWRITE'||code==='MAILBOX_BOUNDARY'){modal('换个说法', '<p>'+esc(e.message)+'</p><div class="actions"><button class="primary" onclick="dlg.close()">好</button></div>');return}
   toast2((e&&e.message)||'出了点问题，稍后再试一次')
 }
